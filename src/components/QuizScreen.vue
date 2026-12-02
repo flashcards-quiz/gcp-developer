@@ -1,9 +1,13 @@
 <script setup>
+import { computed } from 'vue';
 import { store } from '../store.js';
 import AnswerOption from './AnswerOption.vue';
+import ExplanationPanel from './ExplanationPanel.vue';
+
+const isMultiSelect = computed(() => store.requiredSelections > 1);
 
 function handleSelect(answerText) {
-  store.submitAnswer(answerText);
+  store.toggleAnswer(answerText);
 }
 </script>
 
@@ -23,19 +27,37 @@ function handleSelect(answerText) {
       </details>
 
       <div class="card__question">{{ store.currentQuestion.text }}</div>
+      <p v-if="isMultiSelect && !store.state.answered" class="card__hint">
+        Seleziona {{ store.requiredSelections }} risposte
+      </p>
 
       <div class="card__answers">
         <AnswerOption
           v-for="answer in store.currentQuestion.shuffledAnswers"
           :key="answer"
           :text="answer"
-          :correct-answer="store.currentQuestion.correctAnswer"
-          :selected-answer="store.state.selectedAnswer"
+          :is-correct="store.currentQuestion.correctAnswers.includes(answer)"
+          :is-selected="store.state.selectedAnswers.includes(answer)"
+          :is-multi-select="isMultiSelect"
           :answered="store.state.answered"
           @select="handleSelect"
         />
       </div>
+
+      <ExplanationPanel
+        v-if="store.state.answered"
+        :explanation="store.currentQuestion.explanation"
+      />
     </div>
+
+    <button
+      v-if="isMultiSelect && !store.state.answered"
+      class="btn btn--primary btn--next"
+      :disabled="!store.canConfirm"
+      @click="store.submitAnswer"
+    >
+      Conferma
+    </button>
 
     <button
       v-if="store.state.answered"
@@ -67,7 +89,7 @@ function handleSelect(answerText) {
 .card__badge {
   display: inline-block;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 0.8rem;
   font-weight: 700;
   padding: 4px 10px;
@@ -76,7 +98,7 @@ function handleSelect(answerText) {
 }
 
 .card__context {
-  background: #f1f3f4;
+  background: var(--color-context-bg);
   border-radius: 8px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -100,6 +122,13 @@ function handleSelect(answerText) {
   font-size: 1.05rem;
   margin-bottom: 20px;
   white-space: pre-wrap;
+}
+
+.card__hint {
+  margin: -8px 0 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-primary);
 }
 
 .card__answers {

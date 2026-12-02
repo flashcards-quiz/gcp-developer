@@ -9,6 +9,7 @@ const CORRECT_MARKER = 'corretta/e:';
 const WRONG_MARKER = 'sbagliate:';
 const CASE_STUDY_INDICATOR = 'This is a case study';
 const CASE_STUDY_REFER_PATTERN = /For this question, refer to the .+ case study/i;
+const CASE_STUDY_BULLET_PATTERN = /^\s*[*•✑]/;
 
 function parseAnswers(text) {
   const answers = [];
@@ -23,27 +24,55 @@ function parseAnswers(text) {
   return answers;
 }
 
+function findLastLineIndex(lines, pattern) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (pattern.test(lines[i])) return i;
+  }
+  return -1;
+}
+
+// The question starts at the "refer to the case study" line or, when missing, right after the last requirement bullet.
+function findQuestionStartIndex(lines) {
+  const referLineIndex = findLastLineIndex(lines, CASE_STUDY_REFER_PATTERN);
+  if (referLineIndex !== -1) return referLineIndex;
+
+  const lastBulletIndex = findLastLineIndex(lines, CASE_STUDY_BULLET_PATTERN);
+  return lastBulletIndex === -1 ? -1 : lastBulletIndex + 1;
+}
+
 function extractCaseStudyParts(text) {
   const lines = text.split('\n');
-  let referLineIndex = -1;
+  const questionStartIndex = findQuestionStartIndex(lines);
 
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (CASE_STUDY_REFER_PATTERN.test(lines[i])) {
-      referLineIndex = i;
-      break;
-    }
-  }
-
-  if (referLineIndex === -1) {
+  if (questionStartIndex <= 0 || questionStartIndex >= lines.length) {
     return { context: null, question: text.trim() };
   }
 
-  const context = lines.slice(0, referLineIndex).join('\n').trim();
-  const question = lines.slice(referLineIndex).join('\n').trim();
+  const context = lines.slice(0, questionStartIndex).join('\n').trim();
+  const question = lines.slice(questionStartIndex).join('\n').trim();
   return { context, question };
 }
 
-function parseBlock(block) {
+function hasDuplicateOptions(options) {
+  return new Set(options).size !== options.length;
+}
+
+function applyAnswerOverride(id, correctAnswers, wrongAnswers, overrides) {
+  const override = overrides[id];
+  if (!override) return { correctAnswers, wrongAnswers };
+
+  const options = [...correctAnswers, ...wrongAnswers];
+  const unknown = override.filter(answer => !options.includes(answer));
+  if (unknown.length > 0) {
+    throw new Error(`Answer override for question ${id} does not match any option: ${unknown.join(' | ')}`);
+  }
+  return {
+    correctAnswers: override,
+    wrongAnswers: options.filter(answer => !override.includes(answer)),
+  };
+}
+
+function parseBlock(block, overrides) {
   const trimmed = block.trim();
   if (!trimmed) return null;
 
@@ -58,14 +87,22 @@ function parseBlock(block) {
   const idMatch = rawQuestion.match(/^(\d+)\.\s/);
   const id = idMatch ? parseInt(idMatch[1], 10) : null;
 
-  const correctAnswers = parseAnswers(correctSection);
-  const wrongAnswers = parseAnswers(wrongSection);
+  const parsedCorrect = parseAnswers(correctSection);
+  const parsedWrong = parseAnswers(wrongSection);
+  const hasOverride = Boolean(overrides[id]);
 
-  const hasImage = correctAnswers.some(a => !a) || wrongAnswers.some(a => !a);
-  const filteredCorrect = correctAnswers.filter(Boolean);
-  const filteredWrong = wrongAnswers.filter(Boolean);
+  const { correctAnswers, wrongAnswers } = applyAnswerOverride(
+    id,
+    parsedCorrect.filter(Boolean),
+    parsedWrong.filter(Boolean),
+    overrides,
+  );
+  // Options whose text was an image come through empty or as identical stubs: they can't be told apart.
+  const hasImage = parsedWrong.some(a => !a)
+    || (!hasOverride && parsedCorrect.some(a => !a))
+    || hasDuplicateOptions([...correctAnswers, ...wrongAnswers]);
 
-  if (filteredCorrect.length === 0 || filteredWrong.length === 0) {
+  if (correctAnswers.length === 0 || wrongAnswers.length === 0) {
     return null;
   }
 
@@ -83,23 +120,36 @@ function parseBlock(block) {
     id,
     text,
     context,
-    correctAnswer: filteredCorrect[0],
-    wrongAnswers: filteredWrong,
+    correctAnswers,
+    wrongAnswers,
     hasImage,
   };
 }
 
+function loadJsonIfExists(filePath) {
+  if (!fs.existsSync(filePath)) return {};
+  return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+}
+
+function attachExplanations(questions, explanations) {
+  return questions.map(q => ({ ...q, explanation: explanations[q.id] ?? null }));
+}
+
 function build() {
   const inputPath = path.join(__dirname, 'domande.md');
+  const explanationsPath = path.join(__dirname, 'data', 'explanations.json');
+  const overridesPath = path.join(__dirname, 'data', 'answer-overrides.json');
   const outputDir = path.join(__dirname, 'public', 'data');
   const outputPath = path.join(outputDir, 'questions.json');
 
   const content = fs.readFileSync(inputPath, 'utf-8');
   const blocks = content.split(SEPARATOR);
 
-  const questions = blocks
-    .map(parseBlock)
+  const overrides = loadJsonIfExists(overridesPath);
+  const parsedQuestions = blocks
+    .map(block => parseBlock(block, overrides))
     .filter(Boolean);
+  const questions = attachExplanations(parsedQuestions, loadJsonIfExists(explanationsPath));
 
   fs.mkdirSync(outputDir, { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(questions, null, 2), 'utf-8');
@@ -111,7 +161,12 @@ function build() {
   console.log(`Parsed ${questions.length} questions`);
   console.log(`  Case study: ${caseStudyQuestions}`);
   console.log(`  With images (skipped in quiz): ${imageQuestions}`);
+  const explainedQuestions = questions.filter(q => q.explanation).length;
+  const multiAnswerQuestions = questions.filter(q => q.correctAnswers.length > 1).length;
+
   console.log(`  Usable for quiz: ${usableQuestions}`);
+  console.log(`  Multiple correct answers: ${multiAnswerQuestions}`);
+  console.log(`  With explanation: ${explainedQuestions}`);
   console.log(`Output: ${outputPath}`);
 }
 

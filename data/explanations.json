@@ -1,0 +1,1789 @@
+{
+  "1": {
+    "keyword": "Step indipendenti + team diversi → 1 topic, N subscription (fan-out)",
+    "why": "Pub/Sub con un solo topic e una subscription per team realizza il fan-out: ogni consumer riceve ogni evento, gestisce i propri errori/retry e nuovi team si aggiungono creando solo una nuova subscription, senza toccare il publisher.",
+    "trap": "Un topic per step costringe il publisher a conoscere ogni step (accoppiamento). Il microservizio GKE che chiama in sequenza è sincrono e fragile. Una Cloud Function per step non dice chi le invoca né disaccoppia."
+  },
+  "2": {
+    "keyword": "Best practice performance → Cloud Client Libraries",
+    "why": "Le Cloud Client Libraries sono le librerie raccomandate da Google: idiomatiche per il linguaggio, basate su gRPC e con gestione di sessioni/retry ottimizzata per Spanner.",
+    "trap": "Le 'Google API Client Libraries' sono le vecchie librerie generate REST, meno performanti: la trappola è il nome quasi identico. Client HTTP di terze parti o gRPC custom = lavoro extra senza vantaggi."
+  },
+  "3": {
+    "keyword": "VM senza IP pubblico → API Google = Private Google Access",
+    "why": "Private Google Access, abilitato sulla subnet, permette alle VM con solo IP interno di raggiungere le API Google (Cloud Storage incluso).",
+    "trap": "Shared VPC e VPC Peering collegano reti VPC tra loro, non danno accesso alle API Google. Carrier Peering è per connettere on‑prem a Google tramite un provider."
+  },
+  "4": {
+    "keyword": "Cancellazione immediata di milioni di oggetti → batch requests API",
+    "why": "Un passo finale nel job che usa batch requests elimina molti oggetti per chiamata HTTP: è immediato e veloce.",
+    "trap": "Lifecycle Management è asincrono (può impiegare fino a 24h), quindi non è 'immediato'. Cancellare dalla console è manuale. gcloud storage rm --recursive su milioni di oggetti è più lento delle batch."
+  },
+  "5": {
+    "keyword": "Niente auth applicativa + SSL offload gestito → IAP + LB + Google-managed certs",
+    "why": "IAP aggiunge l'autenticazione davanti all'app senza scrivere codice; il Load Balancer termina SSL con certificati gestiti da Google. Tutto servizi managed.",
+    "trap": "cert-manager e NGINX Ingress sono componenti da gestire tu (non managed). Cloud Endpoints gestisce API key/JWT per API, non sostituisce un login utente e non fa offload SSL."
+  },
+  "6": {
+    "keyword": "Log di tutte le repliche in tutti i cluster → gcloud logging read",
+    "why": "GKE invia stdout/stderr a Cloud Logging: con gcloud logging read interroghi in un solo comando i log di tutti i Pod di tutti i cluster.",
+    "trap": "kubectl logs lavora su un Pod/cluster alla volta. journalctl via exec o ssh legge i log di sistema del nodo, non lo stdout aggregato dei container."
+  },
+  "7": {
+    "keyword": "Rollback istantaneo → Blue/Green",
+    "why": "Con blue/green la vecchia versione resta attiva in parallelo: il rollback è solo uno switch del traffico, istantaneo.",
+    "trap": "Rolling sostituisce progressivamente le istanze: per tornare indietro serve un nuovo rollout. Canary e A/B servono a testare su una parte del traffico, non a rollback immediato."
+  },
+  "8": {
+    "keyword": "DDoS + SQLi/XSS → Cloud Armor (WAF) davanti all'ALB",
+    "why": "Cloud Armor sull'Application Load Balancer esterno protegge da DDoS e applica regole WAF preconfigurate contro SQL injection e XSS; il backend è GKE.",
+    "trap": "Service Mesh/Istio e un reverse proxy Apache su Cloud Run non danno protezione DDoS/WAF a livello edge.",
+    "disputed": "Molti nella community preferiscono l'opzione ALB + Cloud Armor + Apigee, perché Apigee valida i token OAuth 2.0 e restituisce 403 alle richieste illegittime. Tieni a mente entrambe le letture."
+  },
+  "9": {
+    "keyword": "Velocità di sviluppo + QA stabile → unit test che bloccano il deploy",
+    "why": "Unit test nel codice con gate sul deploy in QA intercettano le regressioni presto e velocemente, mantenendo QA stabile senza rallentare gli sviluppatori.",
+    "trap": "I performance test sono lenti e non verificano i requisiti funzionali. Health check e traffic splitting reagiscono dopo che il problema è già in QA."
+  },
+  "10": {
+    "keyword": "Non load-testato + automatico → canary con ramp-up su metriche",
+    "why": "Il canary manda una piccola parte di traffico reale alla nuova versione; con Cloud Monitoring verifichi le performance e aumenti gradualmente, tutto in una pipeline CD.",
+    "trap": "Blue/green sposta tutto il traffico in un colpo: se ci sono problemi di carico li vedono tutti. kubectl manuale non è automatizzato. Il Load Balancer da solo non è una pipeline."
+  },
+  "11": {
+    "keyword": "Prometheus + log + alert a basso costo → Cloud Monitoring + log-based metrics",
+    "why": "Portando le metriche Prometheus in Cloud Monitoring e creando log-based metrics dai log, correli tutto nello stesso strumento e hai alerting real-time nativo, senza infrastruttura extra.",
+    "trap": "Bigtable/BigQuery + query ricorrenti non sono real-time e costano di più. Cloud Tasks non è un sistema di notifiche. Importare in Prometheus inverte il flusso inutilmente."
+  },
+  "12": {
+    "keyword": "Least privilege → SA dedicato + ruolo custom + actAs (Service Account User)",
+    "why": "Un service account dedicato con un ruolo custom minimo limita i permessi; il deployer riceve solo il permesso di 'agire come' quel SA (iam.serviceAccounts.actAs) per deployare la function.",
+    "trap": "Editor è un ruolo base troppo ampio. 'Get the access token' (Token Creator) dà al deployer la possibilità di impersonare il SA ovunque: più permessi del necessario."
+  },
+  "13": {
+    "keyword": "Vedere in quale stage fallisce → step separati in cloudbuild.yaml",
+    "why": "Ogni step di Cloud Build compare separatamente nella build history con il suo stato: se un test fallisce vedi subito quale step.",
+    "trap": "Un unico step o i RUN nel Dockerfile nascondono quale fase è fallita. Lanciare pipeline separate complica senza motivo."
+  },
+  "14": {
+    "keyword": "Pod GKE → API Google = Workload Identity",
+    "why": "Workload Identity associa un Kubernetes service account a un Google service account: i Pod ottengono credenziali senza chiavi, con permessi per singolo workload.",
+    "trap": "Chiavi JSON in un Secret = rischio sicurezza. Il SA dei nodi dà gli stessi permessi a tutti i Pod. RBAC di GKE controlla l'accesso alle API Kubernetes, non a Google Cloud."
+  },
+  "15": {
+    "keyword": "429 RESOURCE_EXHAUSTED → meno operazioni + exponential backoff",
+    "why": "Il 429 indica troppe richieste: riduci letture/scritture ottimizzando le query e ritenta con exponential backoff, che distribuisce i retry ed evita di peggiorare la congestione. Fattibile subito, senza attese.",
+    "trap": "Il fixed backoff fa ritentare tutti insieme allo stesso ritmo. La richiesta di aumento quota non è 'rapida' né garantita e non risolve query inefficienti."
+  },
+  "16": {
+    "keyword": "Path URL diversi → funzioni diverse dietro HTTPS LB (URL map)",
+    "why": "Tre Cloud Functions come backend (serverless NEG) di un HTTPS Load Balancer: l'URL map instrada /students, /teachers, /classes alla funzione giusta sullo stesso dominio.",
+    "trap": "Funzioni esposte direttamente hanno URL diversi, non i path sullo stesso dominio. Una sola funzione non rispetta 'una funzione diversa per path'."
+  },
+  "17": {
+    "keyword": "VM con log su file, codice invariato → installa il Logging agent",
+    "why": "L'agente di logging (oggi Ops Agent) legge i file di log dal disco e li invia a Cloud Logging senza modificare l'app.",
+    "trap": "Scrivere in /var/log non invia nulla automaticamente. I metadata dell'istanza non configurano la raccolta log. Usare la libreria di logging richiede di cambiare il codice."
+  },
+  "18": {
+    "keyword": "Orchestrare funzioni in base all'output + bassa latenza → Workflows con switch/jump",
+    "why": "Workflows è serverless e a bassa latenza: chiama le Cloud Functions e usa condizioni (switch/next) sull'output di ogni step per decidere il flusso.",
+    "trap": "Le callbacks di Workflows servono ad attendere un evento esterno, non a decidere il flusso. Cloud Composer (Airflow) è pensato per pipeline batch ed ha latenza e costi molto più alti."
+  },
+  "19": {
+    "keyword": "Lento in produzione, quale funzione? → Cloud Profiler",
+    "why": "Cloud Profiler campiona CPU e memoria in produzione con overhead minimo e mostra quali funzioni consumano più tempo.",
+    "trap": "Aggiungere log è lento e impreciso. Il ticket al supporto non è diagnosi. Debugger snapshot mostra lo stato in un punto, non dove si spende il tempo (ed è deprecato)."
+  },
+  "20": {
+    "keyword": "Cloud SQL senza IP pubblico da locale → VM bastion + IAP TCP forwarding + Auth Proxy",
+    "why": "Una VM nella stessa VPC raggiunge l'IP privato di Cloud SQL; ti colleghi alla VM tramite IAP TCP forwarding (niente IP pubblici) e usi il Cloud SQL Auth Proxy per connessioni sicure.",
+    "trap": "Authorized networks funziona solo con IP pubblico, che è stato rimosso. Una VPN dal tuo PC è overkill. Export/import non ti dà i dati aggiornati."
+  },
+  "21": {
+    "keyword": "API pubblica: auth + quote + metriche → Cloud Endpoints",
+    "why": "Cloud Endpoints (ESP/ESPv2) offre per le API autenticazione, quote per consumer e monitoraggio/metriche.",
+    "trap": "GKE Ingress fa solo bilanciamento. IAP autentica utenti ma non gestisce quote/metriche API. App Engine è una piattaforma di hosting."
+  },
+  "22": {
+    "keyword": "Vedere pattern di traffico Apigee → Analytics Viewer + API Analytics",
+    "why": "Il ruolo Apigee Analytics Viewer dà accesso in sola lettura alle analytics; Apigee API Analytics è lo strumento che mostra i pattern di traffico per ambiente.",
+    "trap": "API Reader permette di leggere le configurazioni delle API, non le analytics. Cloud Monitoring non è lo strumento nativo per i pattern di traffico API in Apigee."
+  },
+  "23": {
+    "keyword": "Real time + costi solo all'arrivo dei messaggi → Cloud Functions con trigger Pub/Sub",
+    "why": "Una Cloud Function con trigger Pub/Sub si attiva solo quando arriva un messaggio: serverless, scala a zero, paghi solo l'esecuzione.",
+    "trap": "Creare anche una pull subscription è ridondante col trigger. GKE e Compute Engine restano accesi e costano anche senza messaggi."
+  },
+  "24": {
+    "keyword": "Tutto il traffico sulla nuova + vecchia tenuta per revert → Blue/Green",
+    "why": "Blue/green sposta il 100% del traffico sulla nuova versione mantenendo la vecchia pronta per tornare indietro.",
+    "trap": "Canary manda solo una parte del traffico. Rolling e Recreate sostituiscono la vecchia versione, che quindi non resta disponibile."
+  },
+  "25": {
+    "keyword": "Resilienza MySQL + managed → Cloud SQL con HA abilitata",
+    "why": "Cloud SQL riduce la gestione (requisito di business) e l'alta disponibilità (istanza standby in un'altra zona con failover automatico) va abilitata esplicitamente.",
+    "trap": "Trappola: 'Google fornisce ridondanza senza configurazione' è falso, l'HA si configura. Restare su Compute Engine non riduce la gestione."
+  },
+  "26": {
+    "keyword": "Deploy solo di immagini testate → Binary Authorization + attestation",
+    "why": "Dopo i test Cloud Build crea un'attestation; Binary Authorization su Cloud Run blocca ogni immagine priva di attestation valida. Enforcement automatico, poco overhead.",
+    "trap": "Tag di revisione e test manuali non impediscono deploy non testati. La provenance da sola non blocca il deploy. Passare a GKE aggiunge overhead."
+  },
+  "27": {
+    "keyword": "Testare N design (A/B) → App Engine traffic splitting",
+    "why": "App Engine con traffic splitting divide il traffico tra più versioni dello stesso servizio: ideale per confrontare conversion rate.",
+    "trap": "Cloud Functions non è adatto a ospitare un sito con versioni. Tre servizi separati avrebbero URL diversi e nessuna suddivisione del traffico."
+  },
+  "28": {
+    "keyword": "Servizi GKE → API Google = abilita Workload Identity + binding KSA↔GSA",
+    "why": "Si abilita Workload Identity sul cluster e si lega ogni Kubernetes service account al relativo Google service account (roles/iam.workloadIdentityUser): ogni servizio ottiene solo i suoi permessi, senza chiavi.",
+    "trap": "Chiavi di SA, anche in un secret manager, restano chiavi da proteggere e ruotare. Il SA del nodo dà gli stessi permessi a tutti i servizi."
+  },
+  "29": {
+    "keyword": "Data residency per paese → bucket + Cloud Run in ogni regione",
+    "why": "Ogni paese richiede che i dati restino lì: serve un bucket regionale e un servizio Cloud Run nella stessa regione (anche per latenza e costi di egress).",
+    "trap": "Il multi-region Asia non garantisce che i dati stiano in un paese specifico. Servizi o revisioni tutti a Singapore elaborerebbero i dati fuori dal paese."
+  },
+  "30": {
+    "keyword": "Modificare sorgenti in Cloud Build → lavora su /workspace e fai commit",
+    "why": "In Cloud Build il sorgente è in /workspace, condiviso tra gli step. Per rendere permanenti le modifiche (copyright aggiunto) devi fare commit nel repository.",
+    "trap": "Il sorgente non è in un bucket Cloud Storage. Senza commit la correzione vive solo in quella build e il problema si ripresenta."
+  },
+  "31": {
+    "keyword": "App Engine → Memorystore 502 → connettore VPC in regione diversa",
+    "why": "Il Serverless VPC Access connector deve stare nella stessa regione del servizio App Engine; se è in un'altra regione la connessione a Memorystore fallisce.",
+    "trap": "Il connettore è regionale: subnet e zone non c'entrano. Memorystore usa solo IP privato per design (l'IP pubblico non esiste). Le firewall rule non sono la causa tipica qui."
+  },
+  "32": {
+    "keyword": "Integrazione con IAM + merge frequenti → Cloud Source Repositories + trunk-based",
+    "why": "Cloud Source Repositories usa IAM per i permessi, quindi si integra con i processi del security team. Trunk-based development = branch brevi e merge frequenti, meno conflitti.",
+    "trap": "GitHub con mirror: i permessi restano gestiti su GitHub, non in IAM. Feature-based = branch lunghi, più conflitti. Nota: CSR oggi non è più disponibile per nuovi clienti, ma all'esame resta questa risposta."
+  },
+  "33": {
+    "keyword": "Migrazione a basso rischio → inizia dal componente meno integrato e meno critico",
+    "why": "Il catalogo prodotti ha poche integrazioni ed è sostanzialmente in lettura: migrarlo per primo minimizza il rischio sui ricavi.",
+    "trap": "Ordini, carrello e pagamenti toccano revenue, inventario e terze parti: migrarli per primi massimizza il rischio."
+  },
+  "34": {
+    "keyword": "Servizio-servizio sicuro → service account attaccato al servizio, niente chiavi",
+    "why": "Cloud Run usa il SA associato per ottenere token automaticamente; API Gateway autorizza quei SA. Nessuna chiave da gestire = sicuro e poco overhead.",
+    "trap": "Esportare chiavi di SA è sconsigliato (rischio fuga). API key condivise non identificano il chiamante e non sono un meccanismo forte di autenticazione."
+  },
+  "35": {
+    "keyword": "Lista risorse filtrata → gcloud ... list --filter",
+    "why": "I comandi gcloud list supportano nativamente il flag --filter: il filtro dell'utente si applica direttamente, senza codice extra.",
+    "trap": "Filtrare nell'applicazione duplica funzionalità già esistenti. HBase/Redis/MySQL API leggono i dati dentro i DB, non elencano le istanze."
+  },
+  "36": {
+    "keyword": "Standardizzare i log GKE in pochi passi → JSON su stdout + export aggregato a BigQuery",
+    "why": "Una riga JSON su stdout diventa automaticamente un log strutturato in Cloud Logging; un sink aggregato verso BigQuery rende i dati analizzabili con SQL.",
+    "trap": "Pub/Sub + Dataflow o la Logging API nel codice richiedono più lavoro. Cloud Storage non è adatto all'analisi dei log."
+  },
+  "37": {
+    "keyword": "Solo immagini della pipeline + anti-esfiltrazione → private pool + VPC SC + Binary Authorization",
+    "why": "Il private worker pool tiene la build nella tua rete, VPC Service Controls crea un perimetro anti-esfiltrazione, Binary Authorization ammette su GKE solo le immagini firmate dalla pipeline.",
+    "trap": "CMEK cifra le immagini ma non impedisce esfiltrazione né deploy non autorizzati. Il default pool gira fuori dalla tua rete. Le firewall rule non proteggono le API Google."
+  },
+  "38": {
+    "keyword": "Nessun laptop aziendale, niente codice in locale → Cloud Shell + editor",
+    "why": "Cloud Shell gira nel browser su Google Cloud: il codice resta nel cloud, con editor integrato, gcloud e git, quindi nulla viene salvato sul computer pubblico.",
+    "trap": "Ogni opzione con un computer pubblico (text editor, bucket montato) salva il codice in locale, violando la policy."
+  },
+  "39": {
+    "keyword": "Lento nei picchi su Cloud Run → riduci lo startup (cold start)",
+    "why": "Nei picchi Cloud Run crea nuove istanze: includere configurazione e dati statici nell'immagine elimina letture all'avvio e accelera i cold start.",
+    "trap": "Leggere dal DB all'avvio rallenta lo startup. Lavoro in background dopo la risposta su Cloud Run viene rallentato (CPU ridotta fuori dalle richieste). Uscire su errore non accelera i picchi."
+  },
+  "40": {
+    "keyword": "Infrastruttura versionata + managed + serverless → Git + Cloud Build + Terraform + serverless",
+    "why": "Codice app e infrastruttura in Git (versionati e auditabili), Cloud Build (managed) applica Terraform e deploya su Cloud Functions (serverless).",
+    "trap": "Comandi gcloud manuali non sono versionati. Compute Engine non è serverless. Jenkins dal Marketplace non è un servizio Google-managed."
+  },
+  "41": {
+    "keyword": "Immagini fidate solo in un cluster → Binary Authorization con clusterAdmissionRules",
+    "why": "La policy di Binary Authorization supporta regole specifiche per cluster (clusterAdmissionRules): applichi l'enforcement al solo cluster di produzione.",
+    "trap": "Scansioni e tag non bloccano il deploy. Esentare immagini è il contrario di ciò che serve. Una Cloud Function che filtra il registry non controlla il deploy sul cluster."
+  },
+  "42": {
+    "keyword": "Cloud Run → DB su IP privato → Serverless VPC Access connector",
+    "why": "Cloud Run non sta nella tua VPC: per raggiungere IP privati serve un Serverless VPC Access connector (su una subnet dedicata), poi la connessione Cloud SQL con i Language Connectors.",
+    "trap": "Peering o private services access da soli non danno a Cloud Run un percorso verso la VPC. Private Service Connect è un'altra modalità e qui manca la connessione Cloud SQL in Cloud Run."
+  },
+  "43": {
+    "keyword": "Build OK ma deploy fallisce subito → permessi IAM del SA di Cloud Build",
+    "why": "Il codice viene validato, quindi il problema è al momento del deploy: il service account di Cloud Build deve avere il ruolo Cloud Functions Developer (e actAs sul SA runtime) per deployare.",
+    "trap": "I parametri del trigger farebbero fallire prima. Il numero massimo di istanze non blocca il deploy. Il backoff sui test non c'entra con un errore di deploy."
+  },
+  "44": {
+    "keyword": "Servizio .NET che cede sotto carico + serverless → App Engine (flex) con autoscaling",
+    "why": "App Engine scala automaticamente ed è serverless/managed, in linea con i requisiti HipLocal; supporta .NET tramite environment flessibile/custom runtime.",
+    "trap": "All'epoca Cloud Functions non supportava .NET. Un cluster o una VM dedicata su Compute Engine non è serverless e richiede gestione dello scaling."
+  },
+  "45": {
+    "keyword": "Copiare cartella locale → VM = gcloud compute scp --recurse",
+    "why": "gcloud compute scp copia file via SSH verso una VM; --recurse copia l'intera directory.",
+    "trap": "gsutil cp lavora con Cloud Storage (gs://), non con le VM. 'gcloud compute mv' non esiste."
+  },
+  "46": {
+    "keyword": "Molte righe piccole in BigQuery → più righe per richiesta (batch)",
+    "why": "Lo streaming insert di BigQuery accetta più righe per chiamata: raggruppare le righe riduce drasticamente overhead e numero di richieste.",
+    "trap": "Un oggetto Cloud Storage per riga moltiplica le operazioni. Il parallelismo con più thread aumenta comunque il numero di richieste senza ridurre l'overhead per riga."
+  },
+  "47": {
+    "keyword": "Spanner: array ricercabile → tabella figlia interleaved + indice",
+    "why": "In Spanner la relazione 1-N si modella con una tabella figlia interleaved nel parent (dati co-locati); l'indice secondario sul numero di telefono rende la ricerca efficiente.",
+    "trap": "Gli indici secondari non si possono creare su colonne ARRAY. Una tabella Phones non interleaved perde la co-locazione e non indicizza il campo."
+  },
+  "48": {
+    "keyword": "Conservare 7 anni a costo minimo → retention policy 7 anni + lifecycle verso Archive dopo 3 anni",
+    "why": "La retention policy impedisce cancellazioni prima di 7 anni; la regola di lifecycle sposta automaticamente in Archive gli oggetti con più di 3 anni, quasi mai letti.",
+    "trap": "Il versioning non impedisce la cancellazione. IAM Conditions non garantiscono la conservazione. Una Cloud Function schedulata reinventa il lifecycle."
+  },
+  "49": {
+    "keyword": "Accedere ai dati dell'utente (Drive) col suo consenso → OAuth Client ID",
+    "why": "Per agire per conto dell'utente serve OAuth 2.0: l'app ottiene il consenso e un access token con l'OAuth Client ID.",
+    "trap": "Le API key identificano solo il progetto, non l'utente. SAML è per SSO aziendale. Un service account rappresenta l'app, non accede al Drive personale dell'utente."
+  },
+  "50": {
+    "keyword": "Troubleshooting di failure applicativi su VM → Logging agent",
+    "why": "HipLocal non ha logging: per capire i failure servono i log applicativi, raccolti dal Cloud Logging agent sulle VM.",
+    "trap": "Il Monitoring agent raccoglie metriche, non i dettagli degli errori. Cloud Trace serve per latenza, non per failure. Gli snapshot delle VM non danno informazioni sugli errori."
+  },
+  "51": {
+    "keyword": "GKE dietro HTTP(S) Load Balancer → Ingress",
+    "why": "Una risorsa Ingress su GKE crea automaticamente un Application (HTTP/S) Load Balancer di Cloud Load Balancing.",
+    "trap": "Un Service type: LoadBalancer crea un Network Load Balancer (L4), non HTTP(S). 'Ingress type: LoadBalancer' non esiste. Un Service semplice (ClusterIP) non è esposto."
+  },
+  "52": {
+    "keyword": "Solo servizi autorizzati possono invocare → SA con ruolo Cloud Functions Invoker",
+    "why": "Funzione privata (no allUsers) e un service account con roles/cloudfunctions.invoker per il chiamante: l'invocazione richiede un ID token di quel SA.",
+    "trap": "Viewer permette solo di vedere la funzione, non di invocarla. Un OAuth Client ID è per utenti, non per servizio-servizio. IAP protegge app web per utenti, non è il metodo per le function."
+  },
+  "53": {
+    "keyword": "Scalare su backlog Pub/Sub → HPA con metrica esterna",
+    "why": "Il carico dipende dal numero di messaggi in coda, non dalla CPU: l'HPA su metrica esterna (es. num_undelivered_messages) aggiunge Pod quando cresce il backlog.",
+    "trap": "VPA cambia CPU/memoria per Pod, non il numero di Pod (e ogni Pod ha throughput fisso). HPA su CPU reagisce male perché la CPU non riflette il backlog."
+  },
+  "54": {
+    "keyword": "Delivery più veloce → trunk-based: branch brevi, merge in main ogni giorno",
+    "why": "Google (DORA) raccomanda trunk-based development: branch personali di breve vita e merge quotidiano nel main, per ridurre conflitti e accelerare il rilascio.",
+    "trap": "Merge solo prima delle release (feature branch lunghi, fork) significa integrazioni grandi e conflitti. Commit diretti in main solo prima del rilascio con rollback è l'opposto della CI."
+  },
+  "55": {
+    "keyword": "Storage Write API senza duplicati → stream di tipo committed (exactly-once)",
+    "why": "Il tipo committed della Storage Write API usa gli offset per garantire semantica exactly-once: i duplicati vengono rifiutati, senza componenti extra.",
+    "trap": "Il default stream è at-least-once (può duplicare). Pub/Sub + Functions o Kafka aggiungono infrastruttura: non è il metodo più semplice."
+  },
+  "56": {
+    "keyword": "Niente on-call e niente scaling manuale → servizi serverless (Cloud Functions + App Engine)",
+    "why": "Cloud Functions e App Engine scalano automaticamente e sono gestiti da Google: meno operazioni e on-call, in linea col requisito serverless di HipLocal.",
+    "trap": "Cluster Compute Engine e GKE richiedono gestione di infrastruttura. Knative va eseguito su un cluster da gestire."
+  },
+  "57": {
+    "keyword": "Binary Authorization già attivo, solo immagini testate → attestor + policy + attestation dopo i test",
+    "why": "Serve un attestor e una policy che lo richieda; lo step di Cloud Build crea l'attestation solo per le immagini che superano i regression test.",
+    "trap": "L'attestation basata su vulnerability scan non certifica i regression test. Pod Security Standard riguarda i privilegi dei Pod. Voucher è uno strumento esterno, inutile qui."
+  },
+  "58": {
+    "keyword": "Forzare il tracing di una richiesta → header X-Cloud-Trace-Context con o=1",
+    "why": "Il campionamento non traccia tutto: impostando l'header X-Cloud-Trace-Context con il flag di trace (o=1) forzi la registrazione di quella specifica richiesta.",
+    "trap": "Aspettare o ripetere la richiesta non garantisce il campionamento. Gli attributi custom arricchiscono una trace già esistente, non la forzano."
+  },
+  "59": {
+    "keyword": "Test Pub/Sub in locale → emulatore + PUBSUB_EMULATOR_HOST",
+    "why": "L'emulatore Pub/Sub (gcloud beta emulators pubsub start) gira in locale; le client library lo usano automaticamente se è impostata PUBSUB_EMULATOR_HOST.",
+    "trap": "Chiamare pubsub.googleapis.com usa il servizio reale, non è test locale. L'endpoint 'pubsubemulator.googleapis.com' non esiste."
+  },
+  "61": {
+    "keyword": "Bottleneck tra microservizi sotto carico → Cloud Trace",
+    "why": "Cloud Trace segue la richiesta attraverso tutti i microservizi (distributed tracing) mostrando dove si spende il tempo, incluse le chiamate ai DB.",
+    "trap": "Modificare le risposte o aggiungere log manuali è invasivo e meno preciso. Prometheus dà metriche aggregate, non il percorso della singola richiesta."
+  },
+  "62": {
+    "keyword": "API gRPC + messaggi asincroni + poco management → Cloud Run + Pub/Sub",
+    "why": "Cloud Run supporta gRPC (HTTP/2) ed è serverless; Pub/Sub è il servizio di messaggistica asincrona managed, con più consumer.",
+    "trap": "App Engine standard non supporta gRPC in ingresso. Kafka su Compute Engine/GKE richiede di gestire l'infrastruttura."
+  },
+  "64": {
+    "keyword": "GKE → Spanner senza chiavi → Workload Identity",
+    "why": "Workload Identity lega il KSA a un Google SA con i permessi Spanner: le client library prendono le credenziali automaticamente (ADC), quindi zero modifiche al codice e nessuna chiave.",
+    "trap": "Credenziali nei Secret o in KMS richiedono di gestire chiavi e codice extra. Il cluster VPC-native riguarda la rete, non l'autenticazione."
+  },
+  "65": {
+    "keyword": "Instradare per sistema operativo (header) → service mesh con routing su user-agent",
+    "why": "Anthos Service Mesh (Istio) permette regole di routing basate sugli header HTTP: con lo user-agent scegli quali utenti/OS vanno alla nuova versione e torni indietro modificando la regola.",
+    "trap": "Cloud Run instrada per percentuale o tag, non per header. Traffic Director con pesi predefiniti non usa l'OS. App Engine divide per IP o cookie, non per OS."
+  },
+  "66": {
+    "keyword": "Least privilege per l'app → service account dedicato",
+    "why": "Un service account dedicato all'applicazione con solo i permessi necessari implementa il least privilege per le Cloud Client Libraries.",
+    "trap": "Il default compute SA ha il ruolo Editor (troppo ampio). Le API key non autorizzano l'accesso alle risorse. Un SA per ogni API complica senza benefici.",
+    "disputed": "Esportare la chiave privata non è una best practice: oggi Google raccomanda di associare il SA alla risorsa (VM, Cloud Run) o usare Workload Identity. Qui però è l'unica opzione con SA dedicato."
+  },
+  "67": {
+    "keyword": "Build/test a ogni commit, managed → Cloud Build trigger",
+    "why": "Cloud Build è CI completamente managed: un trigger sul repository avvia build e test a ogni commit.",
+    "trap": "Pub/Sub + App Engine è una CI fatta in casa. Jenkins o tool open source su VM richiedono gestione operativa."
+  },
+  "68": {
+    "keyword": "Capacità minima durante il drain dei nodi → PodDisruptionBudget minAvailable",
+    "why": "Un PDB con minAvailable impedisce che le eviction volontarie (drain, upgrade) scendano sotto la soglia di Pod disponibili.",
+    "trap": "VPA cambia risorse dei Pod, non la disponibilità. Aumentare repliche o maxReplicas dell'HPA non impedisce che il drain le tolga tutte insieme."
+  },
+  "69": {
+    "keyword": "Librerie vulnerabili / XSS in app web → Web Security Scanner",
+    "why": "Web Security Scanner (Security Command Center) scansiona le app web pubbliche cercando XSS, librerie obsolete/vulnerabili, mixed content, ecc.",
+    "trap": "Cloud Armor blocca attacchi ma non scopre vulnerabilità. Debugger ed Error Reporting servono al debug, non alla sicurezza."
+  },
+  "70": {
+    "keyword": "Routing su header verso servizi su MIG multi-regione (VM) → Traffic Director",
+    "why": "Traffic Director è il control plane managed per service mesh che supporta VM e container: instrada le richieste in base agli header verso backend globali, mantenendo il chiamante disaccoppiato.",
+    "trap": "Anthos Service Mesh è orientato a GKE. Service Directory è un registro di servizi, non fa routing. L'Internal HTTP(S) LB era regionale, mentre i backend sono in più regioni."
+  },
+  "71": {
+    "keyword": "Graceful shutdown su VM preemptible → shutdown script che manda un segnale (SIGTERM) al processo",
+    "why": "Le preemptible ricevono ~30 secondi di preavviso: lo shutdown script invia un segnale al processo, che chiude subito la connessione al DB.",
+    "trap": "Polling ogni 5 minuti è troppo lento rispetto ai 30s. Un messaggio Pub/Sub può essere letto da un'altra istanza. Avvisare gli utenti loggati non chiude l'applicazione."
+  },
+  "72": {
+    "keyword": "Traffico solo di giorno, minimo costo + Error Reporting → Cloud Run + stderr",
+    "why": "Cloud Run scala a zero la notte (paghi solo l'uso). Gli errori scritti su stderr (stack trace) vengono raccolti da Cloud Logging e Error Reporting automaticamente.",
+    "trap": "Su un bucket Cloud Storage Error Reporting non vede gli errori. GKE Autopilot costa di più e richiede più gestione di Cloud Run."
+  },
+  "73": {
+    "keyword": "Cloud Run con ingress Internal → Scheduler via Pub/Sub (fonte interna)",
+    "why": "Cloud Scheduler HTTP diretto è traffico esterno, bloccato da ingress Internal (403). Pub/Sub push è considerato sorgente interna, quindi Scheduler → Pub/Sub → Cloud Run funziona.",
+    "trap": "Il ruolo run.developer non serve: il problema è l'ingress, non IAM. Cambiare ingress a 'Internal and Cloud Load Balancing' non fa passare Scheduler. Un cron sulle VM è gestione extra."
+  },
+  "75": {
+    "keyword": "Identità di rete stabile + disco persistente per istanza → StatefulSet",
+    "why": "Lo StatefulSet dà a ogni Pod un nome/hostname stabile e un PersistentVolumeClaim dedicato tramite volumeClaimTemplates.",
+    "trap": "Deployment, ReplicaSet e ReplicationController creano Pod intercambiabili, senza identità stabile né disco proprio."
+  },
+  "76": {
+    "keyword": "Backend che regge una richiesta alla volta + ordine → Pub/Sub pull + data store per l'ordinamento",
+    "why": "In pull il subscriber decide quando prendere i messaggi (al proprio ritmo, uno alla volta) e una data store traccia la sequenza per applicare gli aggiornamenti nell'ordine giusto.",
+    "trap": "In push Pub/Sub spinge i messaggi al ritmo del topic e può sovraccaricare il backend. REST o WebSocket diretti non assorbono i picchi."
+  },
+  "77": {
+    "keyword": "Containerizzare uno stack → un componente per container + probe",
+    "why": "Best practice: un processo per container, così ogni componente scala e viene riavviato indipendentemente; le readiness/liveness probe permettono a Kubernetes di gestire disponibilità e self-healing.",
+    "trap": "Un unico container con process manager o bash in background nasconde i failure a Kubernetes. Uno script di orchestrazione duplica ciò che fa Kubernetes."
+  },
+  "78": {
+    "keyword": "API pubbliche con autenticazione/autorizzazione robusta e scalabile → Apigee",
+    "why": "Apigee è la piattaforma di API management completa: OAuth/JWT, policy di sicurezza, quote e analytics davanti alle Cloud Functions.",
+    "trap": "Le API key non autenticano gli utenti. Security Command Center rileva problemi, non protegge l'accesso. Cloud Armor protegge da DDoS ma non autorizza gli utenti."
+  },
+  "79": {
+    "keyword": "Scrivere nel Drive di qualsiasi utente → OAuth Client ID con scope drive.file",
+    "why": "Ogni utente deve dare il consenso: OAuth Client ID con lo scope minimo drive.file (solo file creati dall'app) e un access token per utente.",
+    "trap": "La delega domain-wide funziona solo per utenti del tuo dominio Workspace, non 'qualsiasi utente'. Un service account non accede al Drive personale degli utenti."
+  },
+  "80": {
+    "keyword": "Notifiche lente per l'app cloud → Cloud Logging/Monitoring per alerting + inoltro al sistema esistente",
+    "why": "Cloud Monitoring fa alerting vicino alla fonte e in tempo reale; i dati possono comunque essere inviati alla piattaforma esistente per mantenere la vista unificata.",
+    "trap": "Installare solo l'agente non crea alert. Sostituire completamente la piattaforma è eccessivo (c'è ancora l'on-prem). Riportare traffico indietro non risolve."
+  },
+  "81": {
+    "keyword": "Correggere automaticamente le label senza cambiare processo → Audit Log trigger + Cloud Function",
+    "why": "Ogni creazione di VM genera un audit log: un trigger (Eventarc) invoca una Cloud Function che controlla e aggiunge le label mancanti. Event-driven e scalabile.",
+    "trap": "Terraform cambia il processo di deploy attuale (console/gcloud). Controlli periodici manuali o via script schedulato non sono immediati né i più scalabili."
+  },
+  "82": {
+    "keyword": "Notifiche lente → alert da Stackdriver (Cloud Monitoring) + spedisci i log al sistema esistente",
+    "why": "Stessa logica della domanda gemella: alerting nativo in Stackdriver per i problemi time-critical, inoltrando i dati alla piattaforma attuale.",
+    "trap": "Solo gli agenti non creano alert. Sostituire tutta la piattaforma è eccessivo. A/B test tra piattaforme non ha senso."
+  },
+  "83": {
+    "keyword": "Solo immagini dalla pipeline su GKE → Cloud Build + Artifact Registry + Binary Authorization",
+    "why": "Cloud Build costruisce e attesta, Artifact Registry conserva le immagini, Binary Authorization ammette solo immagini attestate.",
+    "trap": "Cloud Armor è WAF/DDoS, non controlla le immagini. Cloud Storage non è un registry di container."
+  },
+  "84": {
+    "keyword": "Load test Cloud Run con JMeter → VM in GCP + log sink BigQuery + Looker Studio",
+    "why": "JMeter su una VM in Google Cloud genera carico senza i limiti della rete locale; un log sink verso BigQuery rende i log interrogabili e Looker Studio li visualizza.",
+    "trap": "Un sink su Cloud Storage non è interrogabile in modo diretto da Looker Studio. JMeter in locale è limitato dalla tua banda. Looker (enterprise) è più del necessario."
+  },
+  "85": {
+    "keyword": "Rotazione segreti senza downtime → nuova versione + 'latest' + cache 15 min",
+    "why": "Aggiungi la nuova password come nuova versione; le app che leggono 'latest' e mantengono la cache al massimo 15 minuti la prendono automaticamente, senza redeploy.",
+    "trap": "Leggere il segreto solo all'avvio non vede la rotazione. Versioni fisse richiedono redeploy e finestra di manutenzione. Cambiare anche lo username può rompere le connessioni esistenti."
+  },
+  "86": {
+    "keyword": "Autoscaling + resilienza hardware su GKE → node pool multi-zona + cluster autoscaler + HPA",
+    "why": "Un node pool distribuito su più zone resiste al guasto di una zona; HPA aggiunge Pod e il cluster autoscaler aggiunge nodi quando servono.",
+    "trap": "Scaling manuale tramite on-call non è automatico. Non si gestisce il MIG dei nodi GKE direttamente. Più node pool zonali sono più complessi di un unico pool multi-zona."
+  },
+  "87": {
+    "keyword": "Traffico imprevedibile, anche zero + costo minimo → Cloud Run + Firestore",
+    "why": "Cloud Run scala a zero e su picchi; Firestore è serverless a consumo. Nessun costo quando non c'è traffico.",
+    "trap": "Cloud SQL ha un costo fisso sempre acceso. App Engine flexible e MIG non scalano a zero."
+  },
+  "88": {
+    "keyword": "Cloud SQL senza whitelist IP da VM → Private IP",
+    "why": "Con l'IP privato Cloud SQL è raggiungibile dalla VPC tramite rete interna: le VM si connettono senza authorized networks.",
+    "trap": "I ruoli DB non sostituiscono le regole di rete. Non esiste la whitelist di un progetto. VPN tra progetti è complessa e inutile."
+  },
+  "89": {
+    "keyword": "TTFB minimo per client HTTP/REST → external Application Load Balancer (L7, proxy)",
+    "why": "L'Application Load Balancer termina le connessioni sui Google Front End vicini ai client (Premium Tier) e riusa connessioni verso i backend: il TTFB medio si abbassa. I backend in MIG scalano.",
+    "trap": "Il passthrough Network LB non termina la connessione al bordo, quindi niente ottimizzazione L7. Il round robin DNS non fa health check né bilanciamento reale."
+  },
+  "90": {
+    "keyword": "Analizzare log secondo per secondo con poco sforzo → log sink verso BigQuery",
+    "why": "Un sink con filtro di inclusione esporta i log dell'app in BigQuery, dove con SQL aggreghi per secondo facilmente.",
+    "trap": "I grafici riassuntivi sono aggregati (niente granularità al secondo). Pub/Sub + Dataflow + Cloud SQL è molto più lavoro."
+  },
+  "91": {
+    "keyword": "Load test distribuito, più IP, scalabile → framework distribuito (es. Locust) su GKE",
+    "why": "Google raccomanda il distributed load testing su GKE: aggiungi Pod worker per aumentare il carico, con thread paralleli e più IP sorgente.",
+    "trap": "Cloud Shell è una singola piccola VM. cURL non gestisce test plan con thread paralleli ed è difficile da scalare/coordinare."
+  },
+  "92": {
+    "keyword": "API pubbliche HipLocal con auth forte e metriche → Cloud Endpoints",
+    "why": "Cloud Endpoints gestisce autenticazione/autorizzazione, monitoraggio e metriche d'uso delle API, come richiesto dai requisiti tecnici.",
+    "trap": "Cloud Functions è compute, non API management. Shielded VM riguarda l'integrità della VM. Cloud Armor protegge da attacchi, non gestisce le API."
+  },
+  "93": {
+    "keyword": "Microservizi cloud + on-prem, autoscaling, managed → Anthos + Cloud Run for Anthos",
+    "why": "Anthos dà GKE uniforme in cloud e on-prem; Cloud Run for Anthos (Knative) aggiunge autoscaling serverless, anche a zero, gestito.",
+    "trap": "Istio open source o Kubernetes on-prem fai-da-te non sono managed. Un Deployment via Cloud Build non dà autoscaling on demand di per sé."
+  },
+  "94": {
+    "keyword": "Solo immagini UAT in produzione → firma con chiave KMS + regola cluster-specific nella policy di produzione",
+    "why": "La chiave di firma va in Cloud KMS (gestita e sicura); la regola va nella policy Binary Authorization del progetto di produzione, dove avviene il deploy da controllare.",
+    "trap": "Chiavi in un Kubernetes Secret sono meno sicure. Una regola nel progetto UAT non protegge la produzione."
+  },
+  "95": {
+    "keyword": "Osservare per ore senza redeploy → logpoints",
+    "why": "I logpoints iniettano log in punti del codice in esecuzione senza fermarlo né ridistribuirlo e restano attivi per ore (fino a 24h).",
+    "trap": "Gli snapshot catturano lo stato una volta sola. Monitoring e Trace non entrano nel codice applicativo. (Cloud Debugger è deprecato, ma la domanda è ancora presente.)"
+  },
+  "96": {
+    "keyword": "Log GKE con metadati della richiesta, modo più semplice → libreria Cloud Logging",
+    "why": "La libreria Cloud Logging scrive log strutturati con metadati (es. httpRequest) direttamente in Cloud Logging.",
+    "trap": "GKE raccoglie già lo stdout: installare Fluent Bit è superfluo. CSV non viene interpretato. JSON su stdout funzionerebbe ma richiede di costruire a mano i metadati.",
+    "disputed": "Molti nella community preferiscono il JSON strutturato su stdout, che GKE interpreta automaticamente. La risposta indicata resta la libreria Cloud Logging."
+  },
+  "97": {
+    "keyword": "Terraform da laptop come service account, senza chiavi → impersonation (Token Creator)",
+    "why": "Con il ruolo Token Creator puoi impersonare il SA: gcloud genera token di breve durata e Terraform li usa (GOOGLE_OAUTH_ACCESS_TOKEN). Nessuna chiave scaricata.",
+    "trap": "application-default login usa le tue credenziali personali, non il SA. Chiavi JSON (anche in Vault) sono sconsigliate se è possibile l'impersonation."
+  },
+  "98": {
+    "keyword": "Stato globale e scalabile per HipLocal → Cloud Spanner",
+    "why": "Espansione in nuove regioni, più utenti concorrenti ed esperienza coerente tra regioni: serve un DB relazionale globale, scalabile orizzontalmente e consistente = Spanner.",
+    "trap": "Cloud SQL è regionale e scala verticalmente. Memcache è una cache, non lo storage dello stato. SSD locali sono effimeri."
+  },
+  "99": {
+    "keyword": "Dati real-time il più veloce possibile → cache Redis dei dati più richiesti + fallback al DB",
+    "why": "Memorystore (in memoria, latenza sub-ms) per i dati più acceduti, e il database interno come fallback (cache-aside): veloce e scalabile.",
+    "trap": "Mettere tutti i dati in Redis è costoso e non necessario. BigQuery è analitico, non per latenze basse. Accodare le richieste utente su Pub/Sub aumenta la latenza."
+  },
+  "100": {
+    "keyword": "Paginare risultati Firestore/Datastore → query cursors",
+    "why": "I cursori restituiscono una pagina alla volta e riprendono da dove si è fermata la precedente: meno memoria e meno letture.",
+    "trap": "Gli offset leggono comunque (e fatturano) le entità saltate. Solo limit non permette di sfogliare. Aumentare la memoria non riduce le letture."
+  },
+  "101": {
+    "keyword": "SLI/SLO → Cloud Monitoring",
+    "why": "Cloud Monitoring offre il service monitoring: definisci SLI e SLO, error budget e alert. Copre anche l'esigenza di dati chiari sull'uptime.",
+    "trap": "Profiler, Logging e Trace sono strumenti di diagnostica, non gestiscono SLO."
+  },
+  "102": {
+    "keyword": "Più consumer che si dividono il lavoro → 1 topic, 1 subscription condivisa",
+    "why": "Con una sola pull subscription più subscriber ricevono messaggi diversi (load balancing). Aggiungere istanze di audit aumenta il throughput.",
+    "trap": "Una subscription per istanza = ogni istanza riceve tutti i messaggi (duplicati). Un topic per servizio non scala. Push verso LB aggiunge componenti e meno controllo del flusso."
+  },
+  "103": {
+    "keyword": "Least privilege su Cloud Run → SA user-managed con ruolo custom",
+    "why": "Un service account dedicato con un ruolo custom con solo i permessi di lettura/scrittura oggetti necessari.",
+    "trap": "Storage Admin ed Editor sono troppo ampi. Il default SA di Compute ha Editor sul progetto."
+  },
+  "104": {
+    "keyword": "Dipendenti con IdP esterno nella console + attributi utente → Workforce Identity Federation",
+    "why": "Workforce identity federation permette agli utenti dell'IdP esterno di accedere alla console senza sincronizzare account; l'attribute mapping porta nome e foto.",
+    "trap": "Workload identity federation è per workload/applicazioni, non per persone. Service account per utente o registrazioni manuali sono anti-pattern."
+  },
+  "105": {
+    "keyword": "Creazione cluster fallisce per CPU → quota Compute Engine",
+    "why": "I nodi GKE sono VM Compute Engine: l'errore di quota (es. CPUS) si risolve chiedendo più quota Compute Engine nella console.",
+    "trap": "La 'quota GKE' non è il limite che blocca i core. Riscrivere l'architettura è sproporzionato. Il ticket di supporto non è il canale per le quote."
+  },
+  "106": {
+    "keyword": "Testare con tutto il carico reale prima del lancio → traffic mirroring (shadow)",
+    "why": "Il mirroring duplica il traffico di produzione verso la nuova versione senza influenzare gli utenti: ottieni metriche con il pieno carico reale.",
+    "trap": "Blue/green, rolling e canary espongono utenti reali alla nuova versione e, nel caso del canary, solo con parte del carico."
+  },
+  "107": {
+    "keyword": "Fallisce solo su alcuni URL → Istio AuthorizationPolicy (regole sui path L7)",
+    "why": "La AuthorizationPolicy di Istio può consentire/negare in base a path e metodi HTTP: è l'unico componente che distingue per URL.",
+    "trap": "NetworkPolicy e porte TCP lavorano a L3/L4: bloccherebbero tutte le richieste, non solo alcuni path. Un problema mTLS romperebbe tutte le connessioni."
+  },
+  "108": {
+    "keyword": "Dataset read-only condiviso, bassa latenza, costo minimo → persistent disk in read-only multi-attach",
+    "why": "Un persistent disk può essere collegato in sola lettura a molte VM: un'unica copia (costo minimo), accesso da filesystem a bassa latenza, nessuna copia all'avvio.",
+    "trap": "Un disco per istanza da snapshot moltiplica i costi. Cloud Storage FUSE ha latenza più alta. Copiare all'avvio rallenta lo startup."
+  },
+  "109": {
+    "keyword": "App Engine con classe B → basic_scaling con max_instances",
+    "why": "Le classi B (B1...) supportano basic o manual scaling; basic_scaling usa max_instances per il limite e idle_timeout per spegnere le istanze inattive.",
+    "trap": "manual_scaling usa 'instances' (numero fisso), non max_instances. min_pending_latency appartiene all'automatic_scaling."
+  },
+  "110": {
+    "keyword": "Servizio REST in due cluster/regioni → Service Mesh con sidecar + firewall per i range degli health check",
+    "why": "Con un'app REST (non gRPC) serve il sidecar proxy di Cloud Service Mesh per il bilanciamento tra regioni; il firewall deve consentire gli health check dai range dei probe di Google.",
+    "trap": "Il proxyless funziona solo con applicazioni gRPC. Gli health check non arrivano dal control plane GKE né dagli IP dei Service."
+  },
+  "111": {
+    "keyword": "Solo metadati specifici, massima performance → parametro 'fields' (partial response)",
+    "why": "Il parametro fields restituisce solo le proprietà richieste dei metadati: niente dati dell'oggetto e risposta più leggera.",
+    "trap": "copy, patch e compose sono operazioni che copiano/modificano/combinano oggetti, non letture di metadati."
+  },
+  "112": {
+    "keyword": "Notifiche upgrade/security bulletin GKE → cluster notifications su Pub/Sub",
+    "why": "GKE pubblica su un topic Pub/Sub gli eventi del cluster (upgrade disponibili, upgrade avviati, security bulletin).",
+    "trap": "RSS e release notes sono generici e non specifici dei tuoi cluster. Interrogare l'API delle versioni è polling manuale."
+  },
+  "113": {
+    "keyword": "Python → Cloud SQL sicuro e semplice → Cloud SQL Python Connector + cloudsql.instances.connect",
+    "why": "Il Cloud SQL connector (stesso meccanismo dell'Auth Proxy) gestisce TLS e autorizzazione IAM; serve un ruolo con cloudsql.instances.connect (es. Cloud SQL Client).",
+    "trap": "Composer è un orchestratore. Non esiste un emulatore di Cloud SQL. L'API Cloud SQL Admin gestisce istanze, non esegue CRUD sui dati."
+  },
+  "114": {
+    "keyword": "VM in progetto A → topic in progetto B → SA di A con ruolo publisher sul topic",
+    "why": "Le VM usano il service account del proprio progetto (senza chiavi); il ruolo Pub/Sub Publisher concesso sul topic in B abilita l'accesso cross-project.",
+    "trap": "Usare chiavi private è sconsigliato. Concedere il ruolo nel progetto A non dà accesso al topic in B. Le VM di A non usano facilmente SA di B."
+  },
+  "115": {
+    "keyword": "Memoria della VM → agente di Monitoring (oggi Ops Agent)",
+    "why": "La memoria è una metrica guest-OS: l'hypervisor non la vede, serve l'agente installato nella VM.",
+    "trap": "Console e Metrics Explorer mostrano solo ciò che è raccolto: senza agente la memoria non c'è. Le client library servono a metriche custom nel codice."
+  },
+  "116": {
+    "keyword": "Sviluppare Cloud Functions velocemente → Functions Framework in locale",
+    "why": "Il Functions Framework esegue la funzione su localhost e puoi simulare l'evento Cloud Storage con curl: ciclo di sviluppo rapido senza deploy.",
+    "trap": "Riscriverla come HTTP cambia il codice che vuoi testare. Testare in produzione o via audit log è lento e rischioso."
+  },
+  "117": {
+    "keyword": "Condivisione equa di risorse tra team → namespace + ResourceQuota + LimitRange",
+    "why": "Un namespace per team con ResourceQuota limita il consumo totale; la LimitRange imposta richieste/limiti di default, così ogni Pod ottiene le risorse per partire.",
+    "trap": "Specificare limiti in ogni oggetto non è imposto a livello di policy. I KSA riguardano l'identità, non le risorse. Taint/toleration servono a riservare nodi."
+  },
+  "118": {
+    "keyword": "Ogni push in Artifact Registry (anche manuale) → notifica Pub/Sub che fa partire Cloud Build",
+    "why": "Artifact Registry pubblica un messaggio a ogni push (anche manuale); Cloud Build supporta trigger Pub/Sub diretti: minimo sforzo.",
+    "trap": "Pubblicare dalla pipeline CI non intercetta i push manuali. Scheduler è polling. Una Cloud Function in mezzo è un componente in più inutile."
+  },
+  "119": {
+    "keyword": "Nuova replica pronta prima di togliere le vecchie → RollingUpdate maxSurge 1, maxUnavailable 0",
+    "why": "maxSurge=1 crea una replica in più con la nuova versione; maxUnavailable=0 garantisce che nessuna vecchia venga rimossa finché la nuova non è healthy.",
+    "trap": "maxUnavailable=1 toglie prima una vecchia replica. Recreate elimina tutte le vecchie prima di creare le nuove (e non usa maxSurge)."
+  },
+  "120": {
+    "keyword": "Test integrazione Pub/Sub con dati di carte → emulatore + messaggi di test standard",
+    "why": "L'emulatore evita il cloud e un set standard di messaggi di test è ripetibile e non contiene dati reali sensibili.",
+    "trap": "Riusare messaggi di produzione espone dati delle carte (PCI). Contenuti casuali non sono test ripetibili."
+  },
+  "121": {
+    "keyword": "A/B randomizzato dietro ALB → traffic split con pesi",
+    "why": "Il weighted traffic splitting dell'Application Load Balancer distribuisce casualmente gli utenti tra le versioni nelle percentuali scelte.",
+    "trap": "Il mirroring non mostra la nuova versione agli utenti (niente vendite misurabili). Header routing non è randomizzato. Feature flag su una istanza non è un campione controllato."
+  },
+  "122": {
+    "keyword": "Accesso autorizzato ad app interne → Identity-Aware Proxy",
+    "why": "IAP controlla identità e contesto dell'utente prima di dare accesso alle app interne, senza VPN.",
+    "trap": "VPC e Cloud VPN sono connettività di rete, non autorizzazione per utente. Cloud Armor è WAF/DDoS."
+  },
+  "123": {
+    "keyword": "Accesso temporaneo a un singolo oggetto → Signed URL con scadenza",
+    "why": "Una signed URL dà accesso a un solo file per un tempo limitato (2 ore) a chi ha il link, senza account Google né permessi pubblici.",
+    "trap": "allUsers rende pubblici i file: insicuro. Un bucket per utente con IAM condizionale richiede account Google ed è ingestibile."
+  },
+  "124": {
+    "keyword": "Immagini economiche e a bassa latenza → Cloud CDN + Cloud Storage",
+    "why": "Cloud Storage è lo storage più economico per oggetti; Cloud CDN li mette in cache vicino agli utenti riducendo la latenza.",
+    "trap": "Transfer Appliance serve a migrare dati offline. App Engine o VM con disco aggiungono costi di compute senza caching edge."
+  },
+  "125": {
+    "keyword": "Passare tra più cluster → kubeconfig con clusters, users, contexts",
+    "why": "Un file di configurazione kubeconfig con più cluster/utenti/contesti permette di cambiare con kubectl config use-context, mantenendo gli strumenti locali.",
+    "trap": "Cloud Shell toglie gli strumenti locali preferiti. Rieseguire get-credentials a ogni cambio o usare tre terminali è inefficiente."
+  },
+  "126": {
+    "keyword": "Autoscaling servizio stateless, cambiamenti minimi → HPA su CPU",
+    "why": "L'HPA su CPU aggiunge/rimuove Pod di un servizio stateless e non richiede metriche custom: minimo sforzo.",
+    "trap": "VPA ridimensiona i Pod invece di aggiungerne. HPA su metrica custom richiede strumentazione e adapter: più lavoro."
+  },
+  "127": {
+    "keyword": "Scansione vulnerabilità con risultati disponibili alla pipeline → Container Scanning API su Artifact Registry",
+    "why": "Abilitando il Container Scanning API (Artifact Analysis) le immagini caricate sono scansionate automaticamente e i risultati sono disponibili via API, senza cambiare gli step.",
+    "trap": "Binary Authorization non scansiona, verifica attestazioni. Docker Hub o Aqua Security introducono strumenti esterni e cambiano il processo."
+  },
+  "128": {
+    "keyword": "Credenziali in GKE ruotabili e cifrate → Kubernetes Secret + KMS (application-layer encryption)",
+    "why": "I Secret Kubernetes con la cifratura a livello applicativo tramite Cloud KMS proteggono le credenziali in etcd e si possono aggiornare per la rotazione.",
+    "trap": "Un sidecar o un service mesh non sono storage di credenziali. Un volume cifrato non è una soluzione di gestione segreti. (Oggi si userebbe anche Secret Manager.)"
+  },
+  "129": {
+    "keyword": "Dare accesso ai team in modo efficiente → gruppi + ruoli ai gruppi + Project ID",
+    "why": "Best practice IAM: i ruoli si assegnano ai gruppi, non ai singoli. I comandi gcloud e i tool usano il Project ID.",
+    "trap": "Ruoli ai singoli utenti non scalano. Il Project Number non è ciò che si usa comunemente per configurare gli strumenti."
+  },
+  "130": {
+    "keyword": "Knative on-prem → fully managed = Cloud Run",
+    "why": "Cloud Run è basato su Knative ed è fully managed: stessi concetti (servizi, revisioni, traffic splitting), quindi la strategia di deploy non cambia.",
+    "trap": "Compute Engine e GKE richiedono gestione. App Engine flex non usa il modello Knative."
+  },
+  "131": {
+    "keyword": "Somma per chiave → hash table",
+    "why": "Una hash table (mappa account → somma) permette aggiornamento e lookup in O(1) per ogni riga.",
+    "trap": "Linked list e array 2D richiedono ricerche lineari per trovare l'account. Una stringa delimitata non è una struttura dati utilizzabile."
+  },
+  "132": {
+    "keyword": "Isolare un altro team sullo stesso cluster → namespace + RBAC Kubernetes",
+    "why": "Un namespace dedicato con ruolo admin via RBAC dà al team pieno controllo solo lì, senza poter toccare la tua applicazione.",
+    "trap": "I ruoli IAM a livello di progetto (Editor) valgono su tutto il cluster. Viewer non permette di deployare. Un nuovo cluster è sproporzionato."
+  },
+  "133": {
+    "keyword": "Log ricercabili con retention di anni, poco sforzo → Cloud Logging con retention custom",
+    "why": "I bucket di Cloud Logging supportano una retention configurabile (fino a 10 anni) e restano ricercabili con Logs Explorer/Log Analytics.",
+    "trap": "Cloud Storage non è facilmente ricercabile e spostare dati tra bucket è lavoro extra. Bucket lock rende tutto immutabile ma non risolve la ricerca."
+  },
+  "134": {
+    "keyword": "Evitare perdita di email con errori 500 → disaccoppiare con Pub/Sub",
+    "why": "Il mittente pubblica in un topic Pub/Sub, che conserva i messaggi e li riconsegna con retry finché la function non li elabora con successo.",
+    "trap": "Retry ogni secondo peggiora il sovraccarico. Memorystore non è una coda durevole. Il timeout più lungo non risolve gli errori 500."
+  },
+  "135": {
+    "keyword": "SCM best practice (versione 'CAB')",
+    "why": "Questa è la risposta indicata: feature branch dal main e merge dopo approvazione del Change Advisory Board.",
+    "trap": "Fork del repository e merge solo prima della release creano integrazioni enormi. Commit diretti prima della release non sono controllati.",
+    "disputed": "È in contraddizione con la domanda gemella (#54) e con le ricerche DORA di Google, secondo cui i CAB rallentano la delivery. La risposta più coerente con le best practice è 'branch personali con merge quotidiano nel main'."
+  },
+  "136": {
+    "keyword": "Quale funzione consuma CPU e memoria → Cloud Profiler (flame graph)",
+    "why": "Cloud Profiler raccoglie in continuo profili di CPU e heap in produzione e mostra in un flame graph le funzioni più costose.",
+    "trap": "Trace misura la latenza delle richieste, non il consumo di CPU/memoria per funzione. Print e script sui timestamp sono manuali e imprecisi."
+  },
+  "137": {
+    "keyword": "Attività utente per analytics → BigQuery",
+    "why": "HipLocal vuole metriche di attività utente per capire come monetizzare e dati in una piattaforma di analytics cloud: BigQuery è il data warehouse serverless per l'analisi.",
+    "trap": "Cloud SQL, Datastore e Spanner sono database operazionali (OLTP), non piattaforme di analisi."
+  },
+  "138": {
+    "keyword": "Auth Proxy con least privilege → ruolo custom con solo cloudsql.instances.connect + instance connection name",
+    "why": "Per l'Auth Proxy basta il permesso cloudsql.instances.connect: un ruolo custom con solo quel permesso è il minimo privilegio. Il proxy si avvia indicando l'instance connection name.",
+    "trap": "roles/cloudsql.client funziona ma include più permessi; inoltre i socket Unix non esistono su Windows. Editor è troppo ampio. Viewer non permette di connettersi."
+  },
+  "139": {
+    "keyword": "Rilasciare commit specifici in modo automatico → trigger su tag Git",
+    "why": "Un trigger Cloud Build su un pattern di tag (es. v*) rilascia esattamente i commit che tagghi, con una convenzione chiara.",
+    "trap": "Branch per release o un secondo repository sono più pesanti da gestire. Il trigger manuale non è automatizzato."
+  },
+  "140": {
+    "keyword": "Schema flessibile per stato utente variabile → Firestore/Datastore (NoSQL documenti)",
+    "why": "Firestore è schemaless: ogni utente può avere attributi diversi senza migrazioni di schema, ed è managed e scalabile.",
+    "trap": "Cloud SQL e Spanner hanno schema rigido (lo stesso problema di MySQL). Cloud Storage è object storage, non un database per lo stato."
+  },
+  "141": {
+    "keyword": "Sviluppo locale → Cloud SQL cifrato + IAM → Cloud SQL Auth Proxy in locale",
+    "why": "L'Auth Proxy in locale crea un tunnel cifrato autenticato con IAM; l'app si connette a localhost come a un normale PostgreSQL.",
+    "trap": "L'IP privato non è raggiungibile dal laptop e la cifratura applicativa non autentica il traffico. Un PostgreSQL locale non usa Cloud SQL. VM + HAProxy è complessità inutile."
+  },
+  "142": {
+    "keyword": "Ridurre impatto e numero di utenti coinvolti → Canary",
+    "why": "Il canary espone la nuova versione solo a una piccola percentuale di utenti reali: i problemi emergono con impatto limitato.",
+    "trap": "Blue/green sposta tutti gli utenti in un colpo. Recreate causa downtime. Rolling sostituisce progressivamente tutte le istanze, senza controllo fine sugli utenti."
+  },
+  "143": {
+    "keyword": "Client nello stesso cluster → Service + nome DNS del Service",
+    "why": "Un Service Kubernetes ha un IP stabile e un nome DNS interno (kube-dns): i client usano il nome del servizio nell'URL.",
+    "trap": "Gli Endpoint sono gestiti dal Service, non si usano direttamente. Cloud DNS non è necessario per la risoluzione interna al cluster."
+  },
+  "144": {
+    "keyword": "Function nel progetto A scrive su bucket nel progetto B → ruolo objectCreator sul bucket al SA della function",
+    "why": "Il 403 dice che l'identità della function non ha permessi sul bucket di B: va concesso roles/storage.objectCreator sul bucket all'account con cui la function gira.",
+    "trap": "I permessi del tuo utente non contano a runtime. Se l'API non fosse abilitata l'errore sarebbe diverso.",
+    "disputed": "Tecnicamente l'identità runtime di Cloud Functions è il SA di runtime (default App Engine SA o un SA dedicato), non il service agent gcf-admin-robot. Per l'esame si sceglie comunque questa opzione, l'unica che dà il ruolo a un SA."
+  },
+  "145": {
+    "keyword": "VM che non parte → file system corrotto o boot disk pieno",
+    "why": "Le cause tipiche di un'istanza che non si avvia sono un file system corrotto o un disco di boot completamente pieno: vanno verificate (es. con serial port output o montando il disco su un'altra VM).",
+    "trap": "Utente SSH, traffico di rete, firewall e route riguardano la connettività di una VM già avviata."
+  },
+  "146": {
+    "keyword": "AlloyDB in altro progetto/rete, isolato e sicuro → AlloyDB Auth Proxy + firewall porta 5433",
+    "why": "L'AlloyDB Auth Proxy offre connessioni cifrate e autorizzate da IAM senza unire le reti; serve aprire la porta 5433 nel firewall.",
+    "trap": "Shared VPC o stesso progetto rompono l'isolamento richiesto. Le chiavi JSON di service account sono sconsigliate."
+  },
+  "147": {
+    "keyword": "Solo immagini sicure in produzione → Binary Authorization",
+    "why": "Binary Authorization applica una policy al deploy: solo le immagini firmate/attestate da un'autorità fidata vengono accettate da Cloud Run/Cloud Deploy.",
+    "trap": "Cloud Armor protegge il traffico, non le immagini. Cifrare l'immagine con KMS non impedisce il deploy di immagini non sicure. Secret Manager non conserva immagini."
+  },
+  "148": {
+    "keyword": "Client nella stessa VPC → DNS interno di Compute Engine",
+    "why": "Ogni VM ha un nome DNS interno zonale [INSTANCE].[ZONE].c.[PROJECT].internal risolvibile nella VPC: niente IP pubblici.",
+    "trap": "IP esterni e load balancer sono inutili per traffico interno. Il formato [API_NAME]/[API_VERSION] non è un nome DNS valido."
+  },
+  "149": {
+    "keyword": "Spanner: latenza > consistenza → stale reads con single-read",
+    "why": "Le stale read (es. di qualche secondo fa) possono essere servite dalla replica più vicina senza attendere la sincronizzazione: latenza minore. I metodi single-read sono i più leggeri.",
+    "trap": "Le strong read aspettano i dati più recenti. Le transazioni read-write prendono lock. Le transazioni read-only di default fanno strong read."
+  },
+  "150": {
+    "keyword": "Cloud Run → bucket privato → public access prevention + SA dedicato con Object Viewer",
+    "why": "Public access prevention garantisce che il bucket non diventi mai pubblico; un service account dedicato con Storage Object Viewer sul bucket dà solo lettura.",
+    "trap": "Le signed URL non sono un'impostazione 'enforce' del bucket e servono per utenti esterni. Il default Compute SA è condiviso e ha Editor."
+  },
+  "151": {
+    "keyword": "Configurazione su NFS prima di servire → PersistentVolumeClaim + ENTRYPOINT",
+    "why": "Montando la NFS come PersistentVolume/PVC il container legge la configurazione dal volume; lo script ENTRYPOINT avvia il servizio solo dopo averla letta.",
+    "trap": "Script sui nodi del gruppo di istanze sono fragili e fuori da Kubernetes. gsutil legge da Cloud Storage, non da NFS. COPY nel Dockerfile fissa la configurazione nell'immagine."
+  },
+  "152": {
+    "keyword": "Vulnerabilità OS nelle immagini → Container Analysis automatico su Artifact Registry",
+    "why": "Con Container Analysis (scanning) abilitato ogni immagine caricata su Artifact Registry viene scansionata automaticamente; rivedi tutti i risultati prima del deploy.",
+    "trap": "Chiamare manualmente CLI/API per ogni immagine è lavoro extra con molti container al giorno. Guardare solo i 'critical' non soddisfa 'qualsiasi vulnerabilità nota'."
+  },
+  "153": {
+    "keyword": "MySQL, tanti read/write, poca amministrazione → Cloud SQL",
+    "why": "Cloud SQL è MySQL managed: backup automatici, patching e HA, mantenendo lo schema relazionale. Al team restano piccoli compiti (es. capacity planning).",
+    "trap": "Bigtable e Firestore non sono relazionali/MySQL. MySQL da Marketplace è tutto da gestire. Spanner richiede di adattare schema e query ed è sovradimensionato."
+  },
+  "154": {
+    "keyword": "Tier di abbonamento per numero di richieste giornaliere → Apigee Quota policy + API key",
+    "why": "Le API key identificano l'app client; la Quota policy di Apigee limita le richieste per periodo (es. al giorno) in base al prodotto/tier.",
+    "trap": "SpikeArrest protegge dai picchi (rate al secondo), non conta le richieste giornaliere. Duplicare cluster o progetti per tier è complesso e inutile."
+  },
+  "155": {
+    "keyword": "Cloud Run, nuova versione a basso rischio → traffic splitting graduale tra revisioni",
+    "why": "Cloud Run supporta nativamente lo split del traffico tra revisioni dello stesso servizio: inizi con una piccola percentuale e aumenti fino al 100%.",
+    "trap": "Andare subito al 100% espone tutti agli eventuali problemi. Un emulatore locale non testa la produzione. Due servizi dietro un load balancer è complessità inutile."
+  },
+  "156": {
+    "keyword": "Abilitare solo per clienti registrati → feature flag",
+    "why": "Un feature flag attiva le ottimizzazioni solo per i clienti specifici registrati, indipendentemente dall'istanza che li serve.",
+    "trap": "Il traffic split in percentuale è casuale e non sceglie i clienti. Blue/green sposta tutti. La session affinity non seleziona chi vede la nuova versione."
+  },
+  "157": {
+    "keyword": "Registry centralizzato → progetto ops + permessi al SA di Cloud Build",
+    "why": "Un registry in un progetto gestito dagli ops; ai service account di Cloud Build dei team si dà permesso di push. Nessuna chiave da gestire.",
+    "trap": "Registry per ogni team non è centralizzato. Chiavi o password nel repository sono un grave rischio di sicurezza. Un Docker Registry su VM non è managed."
+  },
+  "158": {
+    "keyword": "Apigee multi-regione → backend locale → TargetServer per regione + system.region.name",
+    "why": "Definisci un TargetServer per ogni backend regionale e nel proxy scegli quello giusto in base alla variabile di flusso system.region.name.",
+    "trap": "DNS con entrambi gli IP non garantisce la regione locale. Il bilanciamento pesato distribuisce tra regioni. Un LB globale unico aggiunge un salto invece di restare locale."
+  },
+  "159": {
+    "keyword": "Più step di elaborazione facilmente estendibili + poco overhead → Eventarc + Workflows",
+    "why": "Eventarc avvia un workflow al caricamento dell'immagine; Workflows orchestra le Cloud Functions (Vision API, poi in futuro watermark, compressione): aggiungere o togliere step è modificare il workflow.",
+    "trap": "GKE aggiunge overhead operativo. Cloud Functions che chiamano Cloud Run sono orchestrazione fatta a mano. Il codice nel backend non è estendibile né disaccoppiato."
+  },
+  "160": {
+    "keyword": "Unit test dell'ordinamento Pub/Sub, economico e affidabile → emulatore",
+    "why": "L'emulatore Pub/Sub è gratuito e locale e supporta l'ordering: i test sono ripetibili senza usare il servizio reale.",
+    "trap": "Topic/subscription per tester costano e dipendono dal cloud. Un mock non verifica il comportamento reale di ordinamento. Il filtro per tester non c'entra."
+  },
+  "161": {
+    "keyword": "CSEK su Cloud Storage → servono chiave base64 + hash SHA256 base64 a ogni richiesta",
+    "why": "Con le customer-supplied encryption keys ogni lettura deve includere algoritmo, chiave in base64 e hash SHA256 della chiave in base64: senza l'hash ottieni un 4xx.",
+    "trap": "Le altre opzioni descrivono parametri corretti da includere: inviarli non causa errori."
+  },
+  "162": {
+    "keyword": "Versioni API senza impattare i consumer → Ingress con routing sull'URL (es. /v1, /v2)",
+    "why": "Un Ingress instrada in base al path dell'URL ai Service delle diverse versioni: i consumer esistenti continuano a usare la loro versione.",
+    "trap": "Versione nel body della POST è non standard e accoppia le versioni. Service discovery o più cluster con DNS aggiungono complessità."
+  },
+  "163": {
+    "keyword": "Bloccare immagini con vulnerabilità critiche → Container Scanning + attestation automatica + Binary Authorization",
+    "why": "Scansioni automatiche, lettura programmatica dei risultati e attestation creata solo se non ci sono vulnerabilità critiche; Binary Authorization blocca le immagini senza attestation. Tutto automatizzabile in CI/CD.",
+    "trap": "Web Security Scanner analizza app web in esecuzione, non le immagini. La revisione manuale in console non si adatta a una pipeline CI/CD."
+  },
+  "164": {
+    "keyword": "Read-modify-write su Datastore → transazione",
+    "why": "Leggere il saldo e riscriverlo senza transazione può perdere aggiornamenti concorrenti: get e put nella stessa transazione rendono l'operazione atomica.",
+    "trap": "Ancestor query migliora la consistenza in lettura ma non l'atomicità. Cambiare database è sproporzionato. Il return non c'entra."
+  },
+  "165": {
+    "keyword": "Dipendenza non affidabile + rollback rapido → feature flag",
+    "why": "Il codice viene rilasciato con la funzione spenta; si abilita gradualmente via flag e, se il servizio terzo dà problemi, si spegne subito senza redeploy.",
+    "trap": "Blue/green, A/B e rolling richiedono un nuovo deploy per tornare indietro e legano l'attivazione al rilascio."
+  },
+  "166": {
+    "keyword": "403 con chiave di SA user-managed → chiave ruotata non aggiornata sul server",
+    "why": "Se la chiave è stata ruotata (e la vecchia disattivata/eliminata) l'app usa credenziali non più valide: tipico errore di autorizzazione.",
+    "trap": "I ruoli predefiniti non cambiano in modo da rompere l'accesso. Un outage dell'Interconnect darebbe timeout, non 403. Cambiare i path darebbe 404."
+  },
+  "167": {
+    "keyword": "Alert quando l'app è irraggiungibile per gli utenti → uptime checks",
+    "why": "Le uptime check di Cloud Monitoring verificano l'app dall'esterno da più località e generano alert quando non risponde.",
+    "trap": "Gli health check di LB e MIG servono a instradare/ricreare istanze, non ad avvisarti. Gli smoke test si fanno al deploy, non come monitoraggio continuo."
+  },
+  "168": {
+    "keyword": "VM che non risponde a SSH → output della serial port",
+    "why": "L'output della porta seriale mostra i messaggi di boot/kernel e consente di diagnosticare senza SSH (puoi anche usare la console seriale interattiva).",
+    "trap": "Riavviare o ricreare la VM fa perdere lo stato utile alla diagnosi. Snapshot e attach a un'altra VM è un passo più pesante, da fare dopo."
+  },
+  "169": {
+    "keyword": "Errore permessi query BigQuery da CLI → Data Viewer + Job User",
+    "why": "Per eseguire una query servono due cose: leggere i dati (BigQuery Data Viewer) e creare job nel progetto (BigQuery Job User).",
+    "trap": "Data Editor + Data Viewer non permette di creare job. Viste o copie del dataset non risolvono la mancanza di permessi."
+  },
+  "170": {
+    "keyword": "Immagine container senza dipendenze OS, minima complessità → Cloud Run",
+    "why": "Cloud Run esegue direttamente l'immagine da Artifact Registry senza gestire infrastruttura: è la scelta con minimo overhead operativo.",
+    "trap": "Compute Engine e GKE (anche Autopilot) richiedono più configurazione e gestione."
+  },
+  "171": {
+    "keyword": "Sfogliare molti prodotti in Firestore → cursori + limit (paginazione)",
+    "why": "I cursori con un limite restituiscono una pagina alla volta: meno memoria in Cloud Run e meno documenti letti.",
+    "trap": "Gli offset leggono comunque i documenti saltati. Un indice non riduce il numero di risultati. Più memoria non riduce le query."
+  },
+  "172": {
+    "keyword": "Sessione effimera + carrello persistente → Memorystore (sessione) + Firestore (carrello)",
+    "why": "La sessione è temporanea e richiede bassa latenza: cache in memoria. Il carrello deve sopravvivere al logout: Firestore, database persistente e scalabile.",
+    "trap": "Pub/Sub non è uno storage. Un file per sessione su Cloud Storage perde il carrello quando cambia la sessione. MySQL su VM è da gestire."
+  },
+  "173": {
+    "keyword": "Firestore: messaggi di una room → subcollection dentro il documento room",
+    "why": "Il modello Firestore alterna collection → document → collection: la room è un documento con una subcollection di messaggi, che può crescere senza limiti.",
+    "trap": "Lista dei messaggi o di riferimenti nel documento room raggiunge il limite di 1 MiB. Una collection non può contenere direttamente un'altra collection."
+  },
+  "174": {
+    "keyword": "Health check del LB falliti → firewall INGRESS da 130.211.0.0/22 e 35.191.0.0/16",
+    "why": "Gli health check di Google partono da quei range: serve una regola firewall in ingresso che li consenta verso i backend.",
+    "trap": "Una regola EGRESS non lascia entrare gli health check. Un IP esterno sulla VM non serve. Il tag http-server funziona solo se esiste la regola corrispondente e permette 0.0.0.0/0 solo sulla 80."
+  },
+  "175": {
+    "keyword": "Job BigQuery non urgenti senza disturbare → priorità batch",
+    "why": "Le query batch vengono messe in coda ed eseguite quando ci sono risorse libere, senza togliere slot ai workload interattivi importanti e senza costi extra.",
+    "trap": "Un progetto separato o un ruolo non cambiano la priorità. Chiedere di aspettare manualmente richiede coordinamento."
+  },
+  "176": {
+    "keyword": "Trigger su file specifico, trigger che possono cambiare, configurazione semplice → Eventarc",
+    "why": "Eventarc permette di filtrare gli eventi (anche sul nome dell'oggetto) e supporta molte sorgenti diverse con la stessa configurazione, verso Cloud Run.",
+    "trap": "Le funzioni con trigger Storage si attivano per ogni oggetto e cambiare tipo di trigger richiede ridistribuire. Pub/Sub + Cloud Build è un uso improprio di Cloud Build."
+  },
+  "177": {
+    "keyword": "Memorystore Redis alta disponibilità + molte letture → read replicas",
+    "why": "Le read replica (tier Standard) aggiungono disponibilità e scalano le letture; il lieve ritardo di replica è accettabile.",
+    "trap": "Private Service Access e Serverless VPC Access riguardano la rete. Aggiornare versione non dà alta disponibilità."
+  },
+  "178": {
+    "keyword": "Ogni utente solo il proprio topic/subscription → ruoli a livello di risorsa",
+    "why": "Assegnare publisher/subscriber sul singolo topic e sulla singola subscription limita ogni utente alle proprie risorse.",
+    "trap": "A livello di progetto l'utente accede a tutti i topic. Un unico service account per l'app non distingue gli utenti. I permessi di create non servono a pubblicare/leggere."
+  },
+  "179": {
+    "keyword": "Dati subito disponibili per analytics complesse in parallelo → streaming in BigQuery",
+    "why": "Lo streaming insert rende i dati interrogabili quasi subito; BigQuery è fatto per analytics complesse con molti utenti in parallelo.",
+    "trap": "Cloud SQL non scala per analytics pesanti concorrenti. Datastore non supporta query analitiche complesse. File su Cloud Storage richiedono caricamento successivo."
+  },
+  "180": {
+    "keyword": "Alert su soglia di errori in una finestra → alerting policy di Cloud Monitoring",
+    "why": "Una alerting policy con condizione sul rapporto di errori (ratio) nella finestra temporale scelta notifica automaticamente.",
+    "trap": "Controlli manuali o funzioni schedulate una volta al giorno non sono alert tempestivi e reinventano ciò che Monitoring fa già."
+  },
+  "181": {
+    "keyword": "Microservizi interni con repliche e nome stabile → Deployment + Service (DNS)",
+    "why": "Il Deployment gestisce il numero di repliche; il Service dà un nome DNS stabile e bilancia tra le repliche, indipendentemente da quante sono.",
+    "trap": "Ingress serve per l'esposizione esterna HTTP. Pod singoli non hanno repliche gestite."
+  },
+  "182": {
+    "keyword": "Stato HipLocal globale e coerente tra regioni → Cloud Spanner",
+    "why": "Requisiti: espansione multi-regione, più utenti concorrenti, esperienza coerente in viaggio. Spanner è relazionale, globale, scalabile orizzontalmente e fortemente consistente.",
+    "trap": "Cluster Cloud SQL separati per regione rompono la coerenza tra regioni. Memorystore è solo una cache. Datastore non è relazionale (l'app oggi usa MySQL)."
+  },
+  "183": {
+    "keyword": "API mobile con banda minima → gRPC (Protocol Buffers binari)",
+    "why": "gRPC usa HTTP/2 e Protocol Buffers: messaggi binari compatti (meno banda), TLS, e librerie generate per Android e iOS.",
+    "trap": "REST/JSON e SOAP/XML sono testuali e più pesanti. MQTT è un protocollo pub/sub per IoT, non un'architettura di API."
+  },
+  "184": {
+    "keyword": "App interna per dipendenti Workspace da ovunque → HTTPS LB + IAP",
+    "why": "IAP autentica gli utenti con le identità Google Workspace e autorizza solo il dominio aziendale, senza VPN: accesso da qualsiasi luogo.",
+    "trap": "Limitare al proxy aziendale o usare la VPN blocca chi è fuori ufficio. Un sottodominio 'segreto' non è autenticazione."
+  },
+  "185": {
+    "keyword": "Cancellazione automatica dati > 30 giorni in Bigtable → garbage collection policy (max age)",
+    "why": "In Bigtable la scadenza dei dati si configura con le garbage collection policy della column family (età massima); i dati sono sempre aggiornati e la pulizia è automatica.",
+    "trap": "In Bigtable il meccanismo si chiama garbage collection, non 'TTL policy' (trappola sul nome). Data Catalog non cancella dati. Spanner ha row deletion policy, ma è sovradimensionato qui."
+  },
+  "186": {
+    "keyword": "Chiamate indipendenti in sequenza (trace a scala) → parallelizzarle",
+    "why": "La trace mostra le quattro chiamate /sku-details una dopo l'altra: farle in parallelo riduce il tempo totale circa al tempo della più lenta.",
+    "trap": "Più CPU, SSD o un DB al posto del servizio non eliminano l'attesa sequenziale delle chiamate."
+  },
+  "187": {
+    "keyword": "Mobile + offline sync + gerarchico + scala → Firestore Native + roles/datastore.user",
+    "why": "Firestore in Native mode ha SDK mobile con sincronizzazione offline e dati gerarchici (documenti/subcollection); datastore.user permette al backend di leggere e scrivere per arricchire i dati.",
+    "trap": "La modalità Datastore non ha SDK mobile/offline e viewer non permette di scrivere. Cloud SQL e Bigtable non offrono sync offline per mobile."
+  },
+  "188": {
+    "keyword": "Risultati consistenti tra ambienti senza container → immagine Compute Engine per build (immutable)",
+    "why": "Creare un'immagine VM a ogni build e usarla in tutti gli ambienti rende identico ciò che viene distribuito, eliminando le differenze tra host.",
+    "trap": "Usare sempre 'l'ultima' immagine Windows cambia le dipendenze tra ambienti. GKE e Cloud Run usano container, non approvati. Riscrivere in .NET Core costa troppo."
+  },
+  "189": {
+    "keyword": "CD fully managed su ogni commit verso Cloud Run → Cloud Build trigger",
+    "why": "Un trigger Cloud Build sul repository esegue build del container e deploy su Cloud Run a ogni commit, completamente managed.",
+    "trap": "Jenkins va gestito. Un cron sulla workstation non è managed né basato su commit.",
+    "disputed": "Il deploy continuo dalla console di Cloud Run (che usa Cloud Build e buildpacks dietro le quinte) è oggi ancora più semplice: alcuni lo considerano la risposta corretta."
+  },
+  "190": {
+    "keyword": "Performance e uso risorse di un servizio Java → Cloud Profiler",
+    "why": "Cloud Profiler misura CPU, heap e tempi a livello di metodo nel servizio, con overhead basso in produzione.",
+    "trap": "Trace misura latenza tra servizi, non uso di risorse. Debugger è per ispezionare stato/errori. OpenCensus + metriche custom è più lavoro e solo per latenza."
+  },
+  "191": {
+    "keyword": "Avvisare l'on-call con minimo sviluppo → alerting di Cloud Monitoring",
+    "why": "Cloud Monitoring (ex Stackdriver) ha già metriche e alerting policy con canali di notifica: zero codice.",
+    "trap": "Cloud Functions o Pub/Sub richiedono di scrivere il monitoraggio da zero. Error Reporting raggruppa errori applicativi, non misura il degrado del servizio."
+  },
+  "192": {
+    "keyword": "SLSA Level 3 + provenance non falsificabile → Cloud Build + Binary Authorization",
+    "why": "Cloud Build genera provenance autenticata e non falsificabile (SLSA L3); Binary Authorization su Cloud Run verifica che vengano eseguite solo le immagini conformi.",
+    "trap": "Cloud Deploy gestisce la promozione tra ambienti, non genera la provenance di build. Build locali non sono verificabili. Cloud Scheduler non c'entra."
+  },
+  "193": {
+    "keyword": "Interconnect con on-prem → subnet in custom mode (range IP manuali)",
+    "why": "Con l'on-prem connesso servono range IP pianificati che non si sovrappongano a quelli esistenti: si creano subnet manuali (custom mode VPC).",
+    "trap": "L'auto mode usa range predefiniti (10.128.0.0/9) che possono sovrapporsi alla rete on-prem. NAT e peering non risolvono la pianificazione IP."
+  },
+  "194": {
+    "keyword": "Email all'ordine con minimo sforzo → Cloud Function con trigger Firestore 'create'",
+    "why": "Quando l'ordine viene creato in Firestore, una function event-driven invia l'email personalizzata: nessuna infrastruttura da gestire.",
+    "trap": "Le alerting policy notificano gli operatori, non i clienti, e non sono personalizzabili. Una VM su Compute Engine richiede gestione. Pub/Sub non invia email."
+  },
+  "195": {
+    "keyword": "Exactly-once da Pub/Sub, semplice → Dataflow con PubSubIO",
+    "why": "Dataflow (Apache Beam) con PubSubIO deduplica e garantisce elaborazione exactly-once nella pipeline streaming, managed e autoscalante.",
+    "trap": "Dataproc richiede la gestione di cluster. Cloud Functions + dedup in BigQuery o due pipeline Dataflow sono più complessi e costosi."
+  },
+  "196": {
+    "keyword": "Project ID e regione da dentro Cloud Run → metadata server",
+    "why": "Il metadata server (metadata.google.internal con header Metadata-Flavor: Google) restituisce project ID e regione in locale: veloce, sicuro, senza API esterne.",
+    "trap": "Cloud Asset Inventory è una chiamata API più lenta e richiede permessi. Copiare manualmente i valori dalla console non è dinamico."
+  },
+  "197": {
+    "keyword": "Servizio solo interno al cluster, scaling rapido → HPA + ClusterIP",
+    "why": "L'HPA aggiunge Pod velocemente al crescere del carico; ClusterIP espone il servizio solo all'interno del cluster.",
+    "trap": "NodePort espone il servizio sulle porte dei nodi (anche fuori dal cluster). VPA non aggiunge repliche e spesso riavvia i Pod."
+  },
+  "198": {
+    "keyword": "Deploy graduale su Cloud Run con minimo sforzo → nuova revisione senza traffico + aumento %",
+    "why": "Deployando senza 'Serve this revision immediately' la revisione non riceve traffico; poi assegni una piccola percentuale e la aumenti man mano.",
+    "trap": "Servire subito al 100% non è graduale. Implementare lo split nel codice o con un load balancer è sforzo extra rispetto alla funzione nativa."
+  },
+  "199": {
+    "keyword": "Firewall con minimo privilegio → consenti solo la 443 a istanze con un tag",
+    "why": "Consentire HTTPS (443) solo alle istanze marcate con un network tag segue il principio del minimo accesso.",
+    "trap": "Consentire tutto, o la 443 verso tutta la rete, è troppo permissivo. Bloccare la 443 impedisce il servizio."
+  },
+  "200": {
+    "keyword": "File condiviso in lettura/scrittura da più Pod senza riscrivere → Filestore (NFS) come PersistentVolume",
+    "why": "Filestore offre NFS managed con accesso ReadWriteMany: più istanze leggono e scrivono lo stesso file come facevano sul file system condiviso.",
+    "trap": "Un persistent disk non si può montare in scrittura da più nodi. ConfigMap è in sola lettura per i Pod. Cloud Storage FUSE non ha la semantica completa di un file system."
+  },
+  "201": {
+    "keyword": "Scalare HipLocal con molti utenti → sessioni in Memorystore + stato in Cloud SQL + LB + MIG",
+    "why": "Sessioni fuori dalle istanze (Memorystore) le rendono stateless; con un load balancer managed e managed instance group l'app scala orizzontalmente; Cloud SQL gestisce lo stato.",
+    "trap": "MySQL su un nodo GKE o su VM non è managed. Un sito statico su Cloud Storage non può eseguire l'applicazione."
+  },
+  "202": {
+    "keyword": "Deploy su Cloud Run fallisce dopo build → immagine non pushata nel registry",
+    "why": "Cloud Run scarica l'immagine da Artifact Registry: se la pipeline la costruisce senza pushare (step push mancante o 'images' assente), il deploy finale fallisce.",
+    "trap": "Il nome del servizio non deve coincidere con quello del container. Se i test fallissero si fermerebbe prima. --allow-unauthenticated non fa fallire il deploy."
+  },
+  "203": {
+    "keyword": "mTLS tra centinaia di microservizi, managed → Anthos Service Mesh",
+    "why": "Anthos Service Mesh è la versione managed di Istio: mTLS automatico tra i servizi, con certificati emessi e ruotati per te.",
+    "trap": "Istio open source va gestito da te. Load balancer e certificati SSL proteggono il traffico esterno, non quello tra servizi. cert-manager non applica mTLS."
+  },
+  "204": {
+    "keyword": "Credenziali su VM nel modo più sicuro → service account dell'istanza + ADC",
+    "why": "Assegnando un service account alla VM le librerie ottengono token temporanei dal metadata server (ADC): nessun file di chiavi da distribuire.",
+    "trap": "Chiavi JSON/P12 nel repository o copiate a mano possono essere rubate. Le signed URL valgono solo per oggetti Cloud Storage."
+  },
+  "205": {
+    "keyword": "Accesso a singoli file per 24h anche senza account Google → signed URL",
+    "why": "Le signed URL concedono lettura/scrittura/cancellazione su oggetti specifici per un tempo limitato a chiunque abbia il link, anche senza account Google.",
+    "trap": "I ruoli IAM (anche con condizione) richiedono un account Google. Distribuire chiavi di service account agli utenti è pericoloso."
+  },
+  "206": {
+    "keyword": "Firestore: profili utente e loro post → collection utenti + subcollection post",
+    "why": "I post appartengono a un utente: una subcollection sotto ogni documento utente riflette la gerarchia e può crescere senza limiti.",
+    "trap": "Array annidati nel documento raggiungono il limite di 1 MiB. Profili come subcollection dei post invertono la relazione."
+  },
+  "207": {
+    "keyword": "Messaggio Pub/Sub al caricamento di un oggetto, minimo sforzo → Pub/Sub notifications for Cloud Storage",
+    "why": "Il bucket può pubblicare direttamente su un topic Pub/Sub quando un oggetto viene creato o modificato: solo configurazione, nessun codice.",
+    "trap": "Cloud Function, App Engine o GKE aggiungono codice e componenti da gestire."
+  },
+  "208": {
+    "keyword": "Comunicazione interna ad alto throughput e bassa latenza → gRPC su HTTP/2 (streaming)",
+    "why": "gRPC con HTTP/2 end-to-end su Cloud Run riduce la latenza, usa messaggi binari compatti e supporta lo streaming per grandi volumi.",
+    "trap": "REST/JSON e SOAP/XML sono più verbosi e lenti. Apigee è per API esterne, non per traffico interno ad alto throughput."
+  },
+  "209": {
+    "keyword": "Build Docker lente con layer ripetuti → --cache-from",
+    "why": "Con --cache-from Docker riusa i layer di un'immagine precedente già nel registry invece di ricostruirli.",
+    "trap": "CDN su Cloud Storage non accelera le build. Il private pool riguarda la rete, non la cache. --squash elimina la riusabilità dei layer."
+  },
+  "210": {
+    "keyword": "Mobile: sync tra dispositivi + offline + real-time → Firestore",
+    "why": "Firestore ha persistenza offline negli SDK mobile, sincronizzazione automatica e listener real-time sui documenti, completamente managed.",
+    "trap": "SQLite + job schedulati non è real-time. Bigtable e Cloud SQL non offrono sync/offline per mobile e richiedono più lavoro."
+  },
+  "211": {
+    "keyword": "Proteggere PII in Cloud SQL e Cloud Storage → IP privato + VPC Service Controls con un unico perimetro",
+    "why": "L'IP privato toglie Cloud SQL da internet; un perimetro VPC-SC che contiene entrambi i servizi impedisce l'esfiltrazione e consente la comunicazione fra loro.",
+    "trap": "Perimetri diversi bloccherebbero la comunicazione tra le risorse. Firewall e IAM da soli non prevengono l'esfiltrazione verso l'esterno."
+  },
+  "212": {
+    "keyword": "kubectl va in timeout dal Cloud Shell → IP non in authorized networks",
+    "why": "Con le master authorized networks l'endpoint pubblico accetta solo gli IP autorizzati: il traffico di Cloud Shell viene scartato e kubectl va in timeout.",
+    "trap": "Mancanza di permessi RBAC/IAM darebbe un errore esplicito (403), non un timeout. Le firewall VPC non proteggono l'endpoint del control plane. Cloud Shell non deve stare nella VPC."
+  },
+  "213": {
+    "keyword": "Test automatici locali che emulano la produzione Kubernetes → Minikube + Skaffold",
+    "why": "Minikube è un cluster Kubernetes locale leggero; Skaffold ricostruisce e ridistribuisce automaticamente a ogni modifica (è usato anche da Cloud Deploy).",
+    "trap": "kaniko e Tekton servono a build/CI su cluster. Docker Compose non emula Kubernetes. Terraform e kubeadm sono per creare infrastruttura."
+  },
+  "214": {
+    "keyword": "Testare prima che gli utenti vedano + zero downtime + rollback → shadow test",
+    "why": "Nello shadow test la nuova versione riceve una copia del traffico reale ma le risposte non arrivano agli utenti: test completo e automatico senza impatto, rollback immediato.",
+    "trap": "Canary e A/B espongono parte degli utenti alla nuova versione, quindi non è 'test prima del rollout agli utenti'."
+  },
+  "215": {
+    "keyword": "VM che non fa il boot per errore di configurazione → console seriale",
+    "why": "La console seriale interattiva permette di accedere alla VM anche quando il sistema non raggiunge il run level in cui SSH funziona, per correggere il file.",
+    "trap": "SSH, scp e RDP richiedono che il sistema sia avviato con la rete e i servizi attivi."
+  },
+  "216": {
+    "keyword": "MIG senza aumentare le istanze → maxSurge 0, maxUnavailable 1",
+    "why": "maxSurge=0 impedisce di creare istanze extra (costi invariati); maxUnavailable=1 sostituisce un'istanza alla volta e procede solo quando quella nuova è healthy.",
+    "trap": "maxSurge=1 aggiunge un'istanza temporanea (più costo). maxHealthy/maxUnhealthy non esistono."
+  },
+  "217": {
+    "keyword": "Caricare file su Cloud Storage → gsutil cp (oggi gcloud storage cp)",
+    "why": "gsutil cp copia file locali in un bucket gs://; Dataproc legge poi direttamente da Cloud Storage tramite il connector.",
+    "trap": "'gcloud dataproc cp' e 'gcloud cp' non esistono. hadoop fs richiederebbe Hadoop e il connector sulla VM on-prem."
+  },
+  "218": {
+    "keyword": "Quale codice consuma CPU e memoria → Cloud Profiler",
+    "why": "Il Profiler mostra nel flame graph le funzioni che consumano più CPU e memoria, in produzione con overhead minimo.",
+    "trap": "Snapshot Debugger mostra variabili in un punto, non il consumo. Trace misura latenze. Calcolare dai log è manuale e impreciso."
+  },
+  "219": {
+    "keyword": "Stessa immagine in tutti gli ambienti → digest",
+    "why": "Il digest (sha256) identifica in modo immutabile il contenuto esatto dell'immagine; i tag possono essere spostati su altre immagini.",
+    "trap": "latest, tag semver o nomi univoci sono tutti riferimenti mutabili."
+  },
+  "220": {
+    "keyword": "Elaborazione su upload Cloud Storage → Cloud Functions con trigger Storage + IAM (niente chiavi)",
+    "why": "Una function con trigger Cloud Storage si avvia a ogni file caricato; gira con il service account python-script tramite binding IAM, senza chiavi.",
+    "trap": "Scheduler ogni minuto è polling inefficiente. Le chiavi di service account sono sconsigliate."
+  },
+  "221": {
+    "keyword": "SSH di manutenzione senza IP pubblici → IAP TCP forwarding + IP privati dietro HTTP(S) LB",
+    "why": "IAP permette SSH senza IP pubblici né bastion; il traffico web arriva tramite l'HTTP(S) Load Balancer alle VM con solo IP privato.",
+    "trap": "IP esterni e regole aperte a tutti espongono le VM. Il bastion host aggiunge superficie d'attacco. Il TCP proxy LB non è per HTTP."
+  },
+  "222": {
+    "keyword": "CORS: consentire solo il dominio dei client → Access-Control-Allow-Origin: https://www.example.com",
+    "why": "Il browser invia richieste cross-origin da www.example.com verso fn.example.com: la function deve indicare esattamente quell'origine.",
+    "trap": "* consente qualsiasi sito. fn.example.com è il dominio della funzione stessa. I wildcard parziali (*.example.com) non sono supportati da CORS."
+  },
+  "223": {
+    "keyword": "Cloud SQL Proxy con accesso minimo → Cloud SQL Client",
+    "why": "roles/cloudsql.client contiene il permesso di connessione necessario per l'Auth Proxy, senza poter modificare le istanze.",
+    "trap": "Owner, Editor e Cloud SQL Editor concedono molti più permessi del necessario."
+  },
+  "224": {
+    "keyword": "Pipeline esterna (Terraform Cloud) → Workload Identity Federation",
+    "why": "Workload identity federation scambia i token OIDC di Terraform Cloud con credenziali Google di breve durata: niente chiavi e configurazione minima.",
+    "trap": "Importare chiavi di service account è meno sicuro. Spostare Terraform su VM o GKE cambia completamente l'architettura."
+  },
+  "225": {
+    "keyword": "Function in A scrive su bucket in B, least privilege → SA dedicato in A + objectCreator sul bucket",
+    "why": "Un service account dedicato nel progetto A, usato dalla function, a cui concedi solo objectCreator su quel bucket del progetto B.",
+    "trap": "Il default App Engine SA ha Editor ed è condiviso (non least privilege). La function non può girare con un SA di un altro progetto in modo semplice."
+  },
+  "226": {
+    "keyword": "API Python, autoscaling, deploy rapidi, costi minimi → App Engine standard",
+    "why": "App Engine standard supporta Python 3, scala automaticamente (anche a zero), con deploy rapidi e versioni; minimo overhead operativo.",
+    "trap": "App Engine flexible costa di più e ha deploy più lenti. Riscrivere per GKE richiede sforzo. Una singola VM non scala."
+  },
+  "227": {
+    "keyword": "429 da Cloud Storage per picchi → retry con exponential backoff",
+    "why": "Il 429 indica rate limit superato temporaneamente: Google raccomanda di ritentare con exponential backoff (con jitter), così l'app resta stabile anche con futuri aumenti di carico mentre Cloud Storage scala.",
+    "trap": "Ridurre le chiamate aiuta ma non gestisce i 429 futuri. Firestore non è adatto a video e immagini. Un throttling custom è reinventare il backoff."
+  },
+  "228": {
+    "keyword": "Query immediate + ordinamento su più campi + formati diversi → Firestore Native",
+    "why": "Firestore Native è fortemente consistente (dati interrogabili subito), supporta ordinamenti su vari campi con indici ed è schemaless (formati di record diversi).",
+    "trap": "Cloud SQL ha schema rigido. In Datastore mode le query globali non-ancestor erano eventualmente consistenti (trappola storica). Cloud Storage non supporta query."
+  },
+  "229": {
+    "keyword": "Cloud Run → Cloud SQL via IP interno → Serverless VPC Access connector",
+    "why": "Per usare l'IP privato, Cloud Run deve uscire nella VPC tramite un Serverless VPC Access connector (oggi anche Direct VPC egress).",
+    "trap": "La 'Cloud SQL connection' di Cloud Run, l'Auth Proxy e il Java connector usano per default l'IP pubblico; da soli non danno il percorso verso l'IP interno."
+  },
+  "230": {
+    "keyword": "Microservizi componibili → contratto API + versioning",
+    "why": "Un contratto API tra fornitore e chiamante e uno schema di versioning permettono di far evolvere i servizi in modo indipendente senza rompere i consumer.",
+    "trap": "Asincrono ovunque o stesso linguaggio non sono requisiti. Il numero di istanze è un tema operativo, non di design."
+  },
+  "231": {
+    "keyword": "Latenza che sale prima dell'autoscaling → target CPU più basso + cool-down più corto",
+    "why": "Un target CPU più basso fa scalare prima; un cool-down period più breve fa considerare prima le nuove istanze nelle decisioni dell'autoscaler.",
+    "trap": "Alzare il target ritarda lo scaling. Le label non influenzano l'autoscaler. Togliere gli health check riduce l'affidabilità."
+  },
+  "232": {
+    "keyword": "Diritto all'oblio + dati UE in una regione → dataset nella regione UE + DML DELETE in BigQuery",
+    "why": "Un dataset nella regione UE conserva i dati degli utenti europei nel posto giusto; le istruzioni DML permettono di cancellare i record su richiesta.",
+    "trap": "Bucket Cloud Storage e federated query non soddisfano la residenza in BigQuery. Ricaricare 2 PB con Dataflow per ogni richiesta è insostenibile."
+  },
+  "233": {
+    "keyword": "504 occasionali su upload → exponential backoff",
+    "why": "Gli errori 5xx/504 sono transitori: ritentare con exponential backoff aumenta la resilienza senza sovraccaricare il servizio.",
+    "trap": "Attesa fissa di un secondo provoca retry sincronizzati. Il pulsante di retry scarica il problema sull'utente. Aspettare 10 minuti peggiora l'esperienza."
+  },
+  "234": {
+    "keyword": "App solo per dipendenti, anche in viaggio, senza modifiche → IAP",
+    "why": "IAP mette l'autenticazione aziendale davanti all'app esposta pubblicamente: accesso da ovunque per i soli dipendenti, senza toccare il codice.",
+    "trap": "Proxy fatti su Compute Engine sono da costruire e mantenere (e il redirect espone l'app). Verificare le credenziali nell'app richiede modifiche al codice."
+  },
+  "235": {
+    "keyword": "Lentezza imprevedibile con chiamate a terze parti e nessuna metrica → OpenTelemetry (tracing)",
+    "why": "Strumentando l'app con OpenTelemetry ottieni trace e metriche delle chiamate verso ciascun servizio terzo e vedi quale rallenta.",
+    "trap": "Inoltrare X-Cloud-Trace-Context senza strumentazione non genera dati. Ops Agent e Prometheus raccolgono metriche di sistema, non il tempo per chiamata."
+  },
+  "236": {
+    "keyword": "Dominio custom su App Engine → verifica dominio + CNAME ghs.googlehosted.com",
+    "why": "Si verifica la proprietà del dominio (Webmaster Central/Search Console) e per un sottodominio come www si crea un record CNAME verso ghs.googlehosted.com.",
+    "trap": "dispatch.yaml instrada tra servizi App Engine, non mappa domini. Non esiste un singolo IP globale di App Engine per un record A del sottodominio."
+  },
+  "237": {
+    "keyword": "Scansione CVE delle immagini senza rallentare gli sviluppatori → vulnerability scanning del registry",
+    "why": "Abilitare la scansione automatica nel registry (Container/Artifact Registry) analizza le immagini al push, servizio managed senza intervenire sul flusso di sviluppo.",
+    "trap": "Vietare immagini base riduce l'agilità. Scansionare il codice sorgente non trova le CVE dei pacchetti OS. Monitoring non esegue scansioni."
+  },
+  "238": {
+    "keyword": "Ambiente di test isolato e automatizzato → Cloud Build + Terraform che crea un nuovo progetto",
+    "why": "Terraform descrive in modo dichiarativo progetto e servizio Cloud Run; eseguito da Cloud Build crea un ambiente separato dalla produzione in modo ripetibile.",
+    "trap": "Una revisione nello stesso progetto non è isolata dalla produzione. Comandi gcloud imperativi sono più fragili e lavoro extra rispetto a Terraform."
+  },
+  "239": {
+    "keyword": "Diagnosticare performance di Cloud Storage per il supporto → gsutil perfdiag",
+    "why": "gsutil perfdiag esegue test diagnostici di performance (latenza, throughput) e salva i risultati in un file da inviare al supporto.",
+    "trap": "'gsutil test' e 'gcloud services test' non esistono per questo scopo. gcloud compute scp copia file tra VM."
+  },
+  "240": {
+    "keyword": "Test Pub/Sub in locale → emulatore + env-init",
+    "why": "Avvii l'emulatore e con '$(gcloud beta emulators pubsub env-init)' imposti automaticamente le variabili d'ambiente (PUBSUB_EMULATOR_HOST) per l'app.",
+    "trap": "Chiamare pubsub.googleapis.com usa il servizio reale.",
+    "disputed": "Anche l'opzione con export manuale di PUBSUB_EMULATOR_HOST è corretta tecnicamente (è ciò che fa env-init); la differenza qui è solo il testo troncato ('Project IWhen')."
+  },
+  "241": {
+    "keyword": "Utenti autenticati che invocano una function → ruolo Cloud Functions Invoker agli utenti",
+    "why": "La function è privata e gli utenti autorizzati ricevono roles/cloudfunctions.invoker: l'app li autentica con Google Sign-In e passa il loro ID token. Deploy da repository = processo tracciabile.",
+    "trap": "Admin e Developer danno permessi di gestione, non solo di invocazione. Viewer non permette di invocare."
+  },
+  "242": {
+    "keyword": "Banda VPN instabile → più tunnel Cloud VPN",
+    "why": "Ogni tunnel ha una banda limitata: aggiungere tunnel (con ECMP) aumenta la capacità e stabilizza la connessione verso l'on-prem.",
+    "trap": "Mettere in cache PII in cloud viola i requisiti normativi. Un service mesh non aumenta la banda. Ridurre l'MTU non risolve la banda fluttuante."
+  },
+  "243": {
+    "keyword": "Credenziali in chiaro su disco → Secret Manager + secretAccessor al SA della VM",
+    "why": "Le credenziali vanno in Secret Manager; il service account della VM con secretAccessor le legge via API a runtime, niente file in chiaro né chiavi.",
+    "trap": "Scaricare chiavi di service account introduce nuovi segreti da proteggere. L'Auth Proxy riguarda Cloud SQL, mentre qui MySQL è su Compute Engine."
+  },
+  "244": {
+    "keyword": "Stesso IP, domini diversi su GKE → regola host nello stesso Ingress",
+    "why": "Un Ingress corrisponde a un load balancer con un IP: aggiungere una host rule per il nuovo dominio lo instrada al nuovo Service mantenendo lo stesso IP.",
+    "trap": "Un nuovo Ingress crea un nuovo load balancer e non può riusare lo stesso IP statico già in uso. Un Service LoadBalancer è L4, senza routing per host."
+  },
+  "245": {
+    "keyword": "API sovraccarica e DB in difficoltà → Apigee + cache Redis + exponential backoff",
+    "why": "Apigee gestisce ed espone l'API, Memorystore mette in cache i dati più letti togliendo carico a Cloud SQL, il backoff rende i retry sicuri.",
+    "trap": "Cloud CDN memorizza risposte pubbliche/statiche, non dati API dinamici. Code Pub/Sub rendono asincrone richieste che l'utente aspetta. Più memoria al DB non risolve la causa."
+  },
+  "246": {
+    "keyword": "Modifica incompatibile, supportare vecchi e nuovi chiamanti → due funzioni + API gateway versionato",
+    "why": "Mantieni la funzione originale, aggiungi quella nuova e usa Cloud Endpoints (o API Gateway) per esporre /v1 e /v2: ogni chiamante usa la sua versione.",
+    "trap": "Nessun routing automatico tra funzioni. Un load balancer distribuirebbe a caso tra versioni incompatibili. Gestire entrambe le versioni nello stesso codice è fragile."
+  },
+  "247": {
+    "keyword": "Canale sicuro ma senza autenticazione → HTTPS LB + certificato Google-managed",
+    "why": "Il canale sicuro senza login si ottiene cifrando il traffico: HTTPS sul load balancer con certificato gestito da Google.",
+    "trap": "IAP aggiunge autenticazione (non richiesta). Il bucket pubblico non è real-time. Le chiavi di service account non cifrano il traffico web."
+  },
+  "248": {
+    "keyword": "Autenticare e verificare l'appartenenza al reparto → IAP con Google Group + verifica del JWT",
+    "why": "IAP autentica gli utenti Workspace e consente solo il gruppo finance; l'app verifica il JWT firmato da IAP per essere sicura che la richiesta sia passata da IAP.",
+    "trap": "Cloud Armor sugli IP non verifica l'identità. Certificati client sono gestione extra e inutile con IAP."
+  },
+  "249": {
+    "keyword": "Separation of duties per CMEK → Cloud KMS in un progetto dedicato senza owner",
+    "why": "Google raccomanda di tenere le chiavi in un progetto separato da quello che le usa e senza ruolo owner, assegnando ruoli KMS specifici a persone diverse.",
+    "trap": "Mettere KMS nello stesso progetto o dare cloudkms.admin all'owner del progetto che usa le chiavi viola la separazione dei compiti. Un owner, anche diverso, ha troppi permessi."
+  },
+  "250": {
+    "keyword": "Rollout a basso rischio su GKE → rolling update + PodDisruptionBudget",
+    "why": "Il rolling update sostituisce i Pod gradualmente; il PDB mantiene una percentuale minima di Pod disponibili, limitando l'impatto se la nuova revisione non funziona.",
+    "trap": "StatefulSet non serve per un'app stateless. La scale-down policy dell'HPA controlla lo scaling, non il rischio del rollout."
+  },
+  "251": {
+    "keyword": "Segreto in GKE nel modo più sicuro → Secret Manager + Workload Identity",
+    "why": "Il segreto sta in Secret Manager; il Pod gira con un KSA legato a un GSA via Workload Identity e lo legge senza chiavi.",
+    "trap": "Application-layer encryption da sola non è un modo di consegnare il segreto all'app. Esportare chiavi JSON del GSA è insicuro. Secret come env var è meno sicuro."
+  },
+  "252": {
+    "keyword": "Preparare recensioni per analisi preservandone il valore → DLP de-identification",
+    "why": "Cloud DLP individua i dati personali e la de-identificazione (es. tokenizzazione/masking) li protegge mantenendo il dataset utile all'analisi.",
+    "trap": "Natural Language API analizza testo (sentiment, entità) ma non de-identifica dati sensibili. La redaction elimina i dati riducendo il valore per l'analisi."
+  },
+  "253": {
+    "keyword": "Configurazione per ambiente con un progetto per ambiente → metadata di progetto 'environment'",
+    "why": "Un metadata a livello di progetto viene ereditato da tutte le istanze del progetto: lo imposti una volta e il tool di deploy lo legge.",
+    "trap": "Metadata per istanza richiede di impostarlo a ogni lancio (più passaggi). Dedurre dal nome del progetto è fragile. Un tool di deploy per progetto aggiunge infrastruttura."
+  },
+  "254": {
+    "keyword": "Rollback facile → tag di versione immutabile per ogni build",
+    "why": "Taggare ogni immagine con il numero di versione permette di tornare a una versione precedente in modo preciso: il tag non viene sovrascritto.",
+    "trap": "Ricostruire per ambiente produce immagini diverse. Helm o repository separati per versione sono più complessi del necessario."
+  },
+  "255": {
+    "keyword": "Metadati di vulnerabilità di immagini scansionate > 30 giorni fa",
+    "why": "La risposta indicata suggerisce di cercare i dati archiviati di Artifact Analysis in Cloud Storage.",
+    "trap": "Trace non contiene risultati di scansione. Una subscription Pub/Sub riceve solo eventi nuovi.",
+    "disputed": "Artifact Analysis aggiorna i metadati solo per immagini pushate o pullate negli ultimi 30 giorni: secondo la documentazione la soluzione è fare push/pull dell'immagine per riattivarne la scansione. Molti considerano corretta quella opzione."
+  },
+  "256": {
+    "keyword": "Logging agent installato, primo passo → configurare il file come custom source",
+    "why": "L'agente raccoglie solo sorgenti note: per un file di log applicativo devi aggiungere la configurazione di input (custom source) che punta al file.",
+    "trap": "Un export sink invia i log fuori da Logging, non li raccoglie. Error Reporting non è necessario. Dare accesso completo alle API viola il least privilege."
+  },
+  "257": {
+    "keyword": "Service discovery dinamica e scalabile → Service Directory",
+    "why": "Service Directory è un registro managed: i servizi si registrano al deploy e vengono cercati a runtime tramite API, sostituendo le variabili d'ambiente.",
+    "trap": "Interrogare le Admin API dei prodotti accoppia i servizi alle API di gestione. Una naming convention non è discovery dinamica. Consul su una singola VM non è scalabile né HA."
+  },
+  "258": {
+    "keyword": "Testare una nuova revisione sul 10% → deploy senza traffico + split",
+    "why": "Aggiorni lo stesso servizio, deployi la revisione senza traffico e poi assegni il 10%: le revisioni coesistono e la modifica è retrocompatibile.",
+    "trap": "Deploy normale manda subito il 100% alla nuova revisione. Sostituire il servizio o aggiungere un load balancer è più lavoro."
+  },
+  "259": {
+    "keyword": "Diagnosticare nel tempo senza redeploy → logpoints",
+    "why": "I logpoints aggiungono log al codice in esecuzione senza fermarlo né ridistribuirlo, osservando il comportamento nel tempo.",
+    "trap": "Gli snapshot catturano lo stato una sola volta. Monitoring e Trace non guardano dentro il codice."
+  },
+  "260": {
+    "keyword": "Contare richieste su un pattern di endpoint → log-based counter metric",
+    "why": "Una log-based metric di tipo counter con filtro sugli endpoint /api/alpha/* conta automaticamente le richieste corrispondenti.",
+    "trap": "Esportare su Cloud Storage o Pub/Sub e contare a mano è lavoro inutile. Il filtro path:/api/alpha/ non copre il pattern con wildcard come quello corretto."
+  },
+  "261": {
+    "keyword": "A/B test di vendite su traffico live → split percentuale con LB + analisi statistica",
+    "why": "Il load balancer manda una percentuale prestabilita a ciascuna versione, contemporaneamente; confronti le vendite con un test di significatività statistica.",
+    "trap": "Prima/dopo non è un confronto controllato. Il mirroring non mostra la nuova versione agli utenti. Il feature flag senza analisi statistica non dimostra nulla."
+  },
+  "262": {
+    "keyword": "Intervento urgente da PC personale, gratis e veloce → Cloud Shell",
+    "why": "Cloud Shell nel browser ha già gcloud, git e credenziali: cloni ed esegui lo script subito, senza installare nulla e senza costi.",
+    "trap": "Cloud Workstations ha costi e setup. Installare gcloud o VS Code sul PC personale richiede tempo e lascia codice/credenziali sul computer."
+  },
+  "263": {
+    "keyword": "Servizio legacy REST in due regioni, health check separati → Traffic Director con sidecar + firewall per gli health check del control plane",
+    "why": "Traffic Director con sidecar proxy fornisce bilanciamento resiliente tra cluster per servizi HTTP; gli health check provengono da Google (control plane), quindi il firewall deve consentirli.",
+    "trap": "Il proxyless è solo per gRPC. Gli health check non arrivano dall'applicazione né dal proxy."
+  },
+  "264": {
+    "keyword": "Schema che cambia spesso + ambienti di test locali → Firestore Native + emulatore",
+    "why": "Firestore è schemaless (niente migrazioni per ogni nuovo paese), multi-regione e ha un emulatore locale per testare le modifiche.",
+    "trap": "Restare su MySQL (anche su Compute Engine) non risolve i cambi di schema. Bigtable non è adatto a questo tipo di dati applicativi."
+  },
+  "266": {
+    "keyword": "Log testuali da file su VM Linux → agente basato su fluentd (Logging agent)",
+    "why": "L'agente di logging di Google è basato su fluentd: legge i file di log locali e li invia a Cloud Logging (oggi Ops Agent, basato su Fluent Bit).",
+    "trap": "collectd è l'agente di metriche (Monitoring). Copiare su Cloud Storage non porta i log in Logging. Syslog da solo non invia a Cloud Logging."
+  },
+  "267": {
+    "keyword": "Cloud Run senza Dockerfile + registry centrale → gcloud run deploy --source / Cloud Build",
+    "why": "Con --source Cloud Build costruisce l'immagine con i buildpacks e la pubblica in Artifact Registry; in alternativa si invia un job Cloud Build che builda e pusha l'immagine nel repository centrale.",
+    "trap": "Artifact Registry conserva immagini, non codice sorgente. pack CLI gira in locale (non è un servizio Google Cloud). --platform=kubernetes non serve qui."
+  },
+  "268": {
+    "keyword": "Agire per conto dell'utente → OAuth 2.0 authorization code flow",
+    "why": "L'utente acconsente nella schermata Google, l'app riceve un authorization code e lo scambia lato server con un access token per chiamare le API.",
+    "trap": "Mai chiedere o inoltrare le password Google. L'authorization code non si usa direttamente per chiamare le API e non va tenuto nei cookie del browser."
+  },
+  "269": {
+    "keyword": "Immagini temporanee a costo minimo → Cloud Storage + lifecycle delete dopo 10 giorni",
+    "why": "Cloud Storage è lo storage più economico per file binari; una regola di lifecycle (age=10) li elimina automaticamente.",
+    "trap": "Bigtable, Spanner e Firestore sono database costosi e non adatti a file da 20MB; un job di pulizia è lavoro extra."
+  },
+  "270": {
+    "keyword": "Contenuti statici globali, HA, bassa latenza → bucket multi-region + HTTPS LB + Cloud CDN",
+    "why": "Un bucket multi-regionale massimizza la disponibilità, il load balancer con backend bucket e Cloud CDN serve i contenuti in cache vicino agli utenti.",
+    "trap": "Un bucket regionale è meno resiliente a un guasto della regione. Istanze VM per contenuti statici aggiungono gestione."
+  },
+  "271": {
+    "keyword": "Integrazione GKE con VS Code e IntelliJ → Cloud Code",
+    "why": "Cloud Code è il plugin Google per VS Code e IntelliJ che semplifica sviluppo, deploy e debug su Kubernetes/GKE e Cloud Run.",
+    "trap": "Cloud Shell e il suo editor non si integrano con gli IDE locali. Notebook è per data science."
+  },
+  "272": {
+    "keyword": "Conferma immediata all'utente → richiesta sincrona (HTTP POST) al backend",
+    "why": "Per confermare subito serve un'elaborazione sincrona: la POST arriva via load balancer al MIG che riserva il posto e risponde immediatamente.",
+    "trap": "Pub/Sub, Cloud Tasks e trigger da Cloud Storage sono asincroni: l'utente non riceve una conferma immediata."
+  },
+  "273": {
+    "keyword": "Pod GKE → bucket senza chiavi → Workload Identity (KSA annotato con il GSA)",
+    "why": "Crei un KSA, colleghi il GSA con il ruolo workloadIdentityUser, annoti il KSA con il GSA e lo assegni ai Pod: credenziali automatiche e per singolo workload.",
+    "trap": "Chiavi JSON in Secret o su volumi sono sconsigliate. Il SA del node pool dà gli stessi permessi a tutti i Pod del nodo."
+  },
+  "274": {
+    "keyword": "Promozione automatica Cloud Deploy → trigger Cloud Build su messaggi SUCCEEDED da clouddeploy-operations",
+    "why": "Cloud Deploy pubblica le notifiche sul topic clouddeploy-operations: un trigger Cloud Build in ascolto del successo esegue la promozione al target Test.",
+    "trap": "Il topic cloud-builds riguarda le build, non i rollout di Cloud Deploy. Cloud Function o gke-deploy aggiungono componenti o bypassano Cloud Deploy.",
+    "disputed": "Oggi Cloud Deploy ha l'automazione nativa ('automation' con promote-release), ma non è tra le opzioni."
+  },
+  "275": {
+    "keyword": "Sito statico con il minimo dei passaggi → Cloud Storage",
+    "why": "Un bucket Cloud Storage può ospitare direttamente HTML, CSS, JS e immagini: carichi i file e li rendi pubblici.",
+    "trap": "App Engine, Compute Engine e GKE aggiungono configurazione e gestione inutili per contenuti statici."
+  },
+  "276": {
+    "keyword": "A/B test randomizzato dietro LB → traffic split con pesi",
+    "why": "Il weighted traffic splitting distribuisce casualmente gli utenti tra le versioni nelle percentuali scelte.",
+    "trap": "Il mirroring non mostra la nuova versione agli utenti. Header routing non è casuale. Feature flag su una istanza non è un campione controllato."
+  },
+  "277": {
+    "keyword": "Verifica continua della connessione + shutdown pulito → livenessProbe + preStop hook",
+    "why": "La livenessProbe controlla periodicamente la connessione al DB e, se fallisce, Kubernetes riavvia il container; prima dello stop esegue l'handler preStop con lo script di shutdown.",
+    "trap": "Un initContainer o un PostStart controllano solo all'avvio, non durante l'esecuzione. I Job non sono legati al ciclo di vita del container."
+  },
+  "278": {
+    "keyword": "Debug con messaggi finti senza toccare la produzione → emulatori locali",
+    "why": "Con emulatori di Pub/Sub e Cloud Run (es. via Cloud Code) riproduci il flusso in locale, con log DEBUG e messaggi mock, senza sporcare topic B di produzione.",
+    "trap": "Scrivere mock nel topic A di produzione fa processare dati falsi al sistema reale. Puntare l'app di produzione a topic locali non è possibile né sicuro."
+  },
+  "279": {
+    "keyword": "Alert su soglie di memoria → alerting policy in Cloud Monitoring",
+    "why": "GKE invia già le metriche di memoria dei container a Cloud Monitoring: una alerting policy con le soglie (sotto 20% o sopra 80%) fa tutto.",
+    "trap": "Cloud Functions o script schedulati reinventano l'alerting, con ritardi e manutenzione. Le metriche OS della VM non sono quelle dei container."
+  },
+  "280": {
+    "keyword": "Performance test concorrenti su Spanner → istanza Spanner per build, poi eliminata",
+    "why": "Un'istanza dedicata per ogni build isola i test concorrenti e misura le prestazioni reali di Spanner; poi la elimini per non pagarla.",
+    "trap": "L'emulatore non riproduce le performance reali. Un'istanza condivisa crea interferenze tra test paralleli. Un progetto per build è più complesso del necessario."
+  },
+  "281": {
+    "keyword": "App interna per utenti Workspace, poca gestione → Cloud Run + IAP (httpsResourceAccessor)",
+    "why": "Cloud Run è serverless; IAP autentica gli utenti Workspace e il ruolo IAP-secured Web App User (iap.httpsResourceAccessor) concede l'accesso all'app.",
+    "trap": "tunnelResourceAccessor serve per TCP forwarding (SSH/RDP), non per app web. Login fatto a mano o VM con web server aumentano la gestione."
+  },
+  "282": {
+    "keyword": "'Cartella' vuota in Cloud Storage → oggetto da 0 byte con nome che finisce in '/'",
+    "why": "Cloud Storage ha namespace piatto: una directory vuota si simula con un oggetto di 0 byte il cui nome termina con '/', come fa la console.",
+    "trap": "Non esiste un Content-Type 'CLOUDSTORAGE_FOLDER'. Le ACL non creano cartelle. Creare e cancellare un oggetto non lascia nulla."
+  },
+  "283": {
+    "keyword": "Connessioni gRPC persistenti fino a 30 min, picchi, costo minimo → Cloud Run",
+    "why": "Cloud Run supporta gRPC e streaming con timeout fino a 60 minuti, scala automaticamente sui picchi e a zero fuori orario: minimo costo e gestione.",
+    "trap": "Cloud Functions ha timeout più brevi e non supporta gRPC persistente. Compute Engine e GKE Standard richiedono gestione e costano anche a vuoto."
+  },
+  "284": {
+    "keyword": "Nessun deploy senza test → Cloud Build esegue test e deploy con il SA autorizzato",
+    "why": "Solo Cloud Build (con il service account che ha i permessi di deploy) può deployare, e lo fa solo se lo step di test passa: il gate è garantito.",
+    "trap": "Deploy prima dei test o deploy manuale da parte dello sviluppatore aggirano il controllo. L'approvazione manuale non impone i test."
+  },
+  "285": {
+    "keyword": "Ambiente di sviluppo coerente, sicuro, dentro la VPC → Cloud Workstations con immagini custom gestite",
+    "why": "Cloud Workstations gira dentro la tua VPC (rispettando VPC-SC), con immagini base e immagini custom ricostruite regolarmente per tool e patch: ambiente uniforme e controllato.",
+    "trap": "Cloud Code sugli IDE locali non uniforma gli ambienti né i controlli. Lasciare che ogni sviluppatore crei la propria immagine rompe la coerenza dei controlli di sicurezza."
+  },
+  "286": {
+    "keyword": "Cloud Run lento ed errori sotto carico → controlla max-instances",
+    "why": "Se il servizio ha raggiunto max-instances non può scalare oltre: le richieste si accodano e falliscono. Va verificato e, se serve, aumentato.",
+    "trap": "min-instances riduce i cold start ma non limita la capacità massima. Non c'è Cloud Armor perché il servizio è esposto direttamente. Il traffic splitting non aumenta la capacità."
+  },
+  "287": {
+    "keyword": "Binari insicuri / XSS su app App Engine → Web Security Scanner (Cloud Security Scanner)",
+    "why": "Cloud Security Scanner (oggi Web Security Scanner) scansiona le app App Engine/GKE/Compute per XSS, librerie obsolete e altre vulnerabilità comuni.",
+    "trap": "Debugger ed Error Reporting non cercano vulnerabilità. Cloud Armor blocca attacchi ma non li individua nel codice."
+  },
+  "288": {
+    "keyword": "Container lento ad avviarsi, liveness fallisce al boot → startup probe",
+    "why": "La startup probe disabilita liveness e readiness finché l'app non è partita, dando tempo all'avvio senza indebolire la liveness dopo.",
+    "trap": "Aumentare initialDelay ritarda anche i controlli quando l'avvio è veloce. La readiness non impedisce i restart. Più CPU non garantisce avvii regolari."
+  },
+  "289": {
+    "keyword": "Tempo di esecuzione delle query BigQuery → Cloud Monitoring (metrica execution time)",
+    "why": "BigQuery espone in Cloud Monitoring la metrica del tempo di esecuzione delle query: la grafichi direttamente.",
+    "trap": "Trace non vede l'esecuzione interna delle query. Lo slot usage misura il consumo di risorse, non la durata."
+  },
+  "290": {
+    "keyword": "A/B test su subset di utenti senza downtime in GKE → Anthos Service Mesh con regole Istio",
+    "why": "Con due Deployment versionati e un VirtualService Istio mandi una piccola percentuale (o un gruppo) di utenti alla nuova versione, senza downtime e con rollback cambiando la regola.",
+    "trap": "Il rolling update non controlla quali utenti vedono la nuova versione. Ricreare i Pod causa downtime. Spostare tutto il traffico su un nuovo namespace non è un test su subset."
+  },
+  "291": {
+    "keyword": "Traffico imprevedibile giorno/notte, minimo over-provisioning → Cloud Run",
+    "why": "Cloud Run scala per richiesta, velocemente, anche a zero: paghi solo l'uso effettivo e gestisci i picchi.",
+    "trap": "MIG e GKE scalano più lentamente e hanno capacità minima sempre accesa. I gruppi non gestiti non scalano."
+  },
+  "292": {
+    "keyword": "Mobile, offline, ACID, semi-strutturato, senza middle tier → Firestore",
+    "why": "Firestore ha SDK client con modalità offline, transazioni ACID, dati semi-strutturati, resilienza zonale/regionale e accesso diretto dal client (middle tier opzionale).",
+    "trap": "Bigtable non è ACID multi-riga né ha SDK mobile. BigQuery è analitico. Cloud SQL non offre client offline."
+  },
+  "293": {
+    "keyword": "Ogni reparto vede solo i propri dati, pochi passaggi → una view per reparto",
+    "why": "Una view per reparto filtra le righe; dai agli utenti accesso solo alla loro view. È la soluzione con meno passaggi.",
+    "trap": "Tabelle o dataset separati e pipeline di copia duplicano i dati. Le authorized view in dataset separati funzionano ma richiedono più passaggi.",
+    "disputed": "Tecnicamente per non dare accesso alla tabella sottostante servono authorized view in un dataset separato (o row-level security). La domanda però premia il 'minor numero di passaggi'."
+  },
+  "294": {
+    "keyword": "Immagine che non fa il boot → serial port output",
+    "why": "L'output della porta seriale contiene i log di boot del sistema operativo; i log di Cloud Logging confermano accessi e attività sulla porta seriale.",
+    "trap": "Esportare il disco è lento. Ricostruire l'immagine o rifarla in locale non spiega il problema."
+  },
+  "295": {
+    "keyword": "Alcuni servizi pubblici, altri solo autenticati → servizi separati + IAP solo sui riservati",
+    "why": "Servizi Cloud Run separati: quelli pubblici restano aperti, quelli riservati passano da un load balancer con IAP e ingress 'Internal and Cloud Load Balancing' impedisce di aggirarlo.",
+    "trap": "IAP su tutto blocca anche i servizi pubblici (allAuthenticatedUsers non è pubblico). Un microservizio di autorizzazione custom o Firebase rules aggiungono complessità."
+  },
+  "296": {
+    "keyword": "Servizio legacy in due regioni con health check su porta separata → Traffic Director sidecar + firewall per il control plane",
+    "why": "Come nella domanda gemella: sidecar proxy per servizi REST e firewall che consente gli health check provenienti dal control plane/Google.",
+    "trap": "Proxyless richiede gRPC. Gli health check non partono né dall'app né dal sidecar."
+  },
+  "297": {
+    "keyword": "Prezzo più recente per simbolo → pull subscription con ordering key = simbolo",
+    "why": "L'ordering key per simbolo garantisce che gli aggiornamenti dello stesso titolo arrivino in ordine, così il database in memoria contiene sempre l'ultimo prezzo.",
+    "trap": "Senza ordering un vecchio prezzo può sovrascriverne uno nuovo. Exactly-once evita duplicati ma non garantisce l'ordine."
+  },
+  "298": {
+    "keyword": "Nuove istanze trovano la versione giusta di un servizio → metadata letto a runtime",
+    "why": "Le informazioni sull'endpoint nel metadata (di istanza o progetto) sono lette a runtime dal metadata server: cambiarle non richiede di ricostruire l'immagine.",
+    "trap": "Le label servono a organizzare/fatturare, non a configurare. Hostname fisso impedisce di scegliere la versione. Le variabili d'ambiente vanno impostate su ogni istanza."
+  },
+  "299": {
+    "keyword": "Latenza su più cloud → Zipkin per raccogliere + Cloud Trace per i report",
+    "why": "Un collector Zipkin raccoglie le trace dai backend su provider diversi; Cloud Trace accetta dati in formato Zipkin e genera i report di latenza.",
+    "trap": "Profiler misura CPU/memoria. Debugger ispeziona il codice. Fluentd raccoglie log, non latenza di rete."
+  },
+  "300": {
+    "keyword": "Dati non su disco effimero, codice quasi invariato → persistent disk su Compute Engine",
+    "why": "Un persistent disk su una VM è storage a blocchi durevole che si usa come un file system, quindi il codice resta quasi uguale.",
+    "trap": "Cloud Storage e BigQuery richiedono di cambiare il codice di accesso ai dati. La home di Cloud Shell viene cancellata dopo inattività e non è pensata per dati sensibili."
+  },
+  "301": {
+    "keyword": "Attestation dopo i regression test → attestor + policy + Kritis Signer da Cloud Build",
+    "why": "Creati attestor e policy, Cloud Build esegue Kritis Signer per firmare (attestare) l'immagine che ha superato i test; Binary Authorization ammette solo immagini attestate.",
+    "trap": "Pod Security Standard non controlla l'origine delle immagini. Voucher è un'alternativa esterna non necessaria.",
+    "disputed": "L'opzione 'crea un'attestation come step della pipeline' è sostanzialmente equivalente ed era la risposta corretta nella domanda gemella (#57). Qui la differenza è la menzione esplicita di Kritis Signer."
+  },
+  "302": {
+    "keyword": "Multi-tenant su GKE → namespace per tenant + Network Policies",
+    "why": "Un namespace per cliente isola risorse e permessi (RBAC, quote); le Network Policy impediscono il traffico tra i tenant.",
+    "trap": "La cifratura dei Secret, Binary Authorization o gli audit log non isolano i tenant tra loro."
+  },
+  "303": {
+    "keyword": "Quali richieste HTTP hanno span di latenza alti → OpenTelemetry + Cloud Trace (analysis report)",
+    "why": "Il tracing distribuito misura la latenza di ogni span lungo i microservizi; i report di analisi di Trace mostrano le richieste più lente per URL.",
+    "trap": "tcpdump è di basso livello e non legato alle richieste. I log non misurano i tempi tra servizi. Le metriche aggregate non indicano quale richiesta è lenta."
+  },
+  "304": {
+    "keyword": "Spanner non scala linearmente → chiavi primarie monotone (hotspot)",
+    "why": "Gli UUID v1 sono basati sul tempo e crescono in modo monotono: tutte le scritture finiscono sullo stesso split creando un hotspot. Usa UUID v4 o chiavi hashate.",
+    "trap": "LIKE vs STARTS_WITH, tipi numerici o STRING influenzano poco le prestazioni, non la scalabilità orizzontale."
+  },
+  "305": {
+    "keyword": "Chiamata non critica che non deve bloccare la UI → richiesta asincrona + nascondi il widget su errore",
+    "why": "Una XMLHttpRequest asincrona non blocca il rendering; se c'è errore o timeout semplicemente non mostri il widget, come consentito.",
+    "trap": "Una richiesta sincrona blocca la pagina. Mostrare l'errore o ritentare all'infinito degrada l'esperienza."
+  },
+  "306": {
+    "keyword": "Upload utenti fino a 1GB senza gestire infrastruttura → signed URL per upload diretto",
+    "why": "Con una signed URL il client carica direttamente su Cloud Storage, senza passare dal tuo server e senza credenziali.",
+    "trap": "Un web server o il database come storage aggiungono carico e gestione. Distribuire credenziali di service account ai client è insicuro."
+  },
+  "307": {
+    "keyword": "Log in tempo reale verso terze parti → sink verso Pub/Sub",
+    "why": "Un log sink verso Pub/Sub inoltra i log in streaming; l'applicazione di terze parti si sottoscrive (molti SIEM lo supportano).",
+    "trap": "Cloud Storage e BigQuery sono destinazioni batch/analitiche. Leggere i log con una function è polling fatto a mano."
+  },
+  "308": {
+    "keyword": "Trovare bug presto con automazione → Cloud Build che costruisce dal codice (trigger)",
+    "why": "Cloud Build automatizza la build delle immagini dal repository ad ogni tag/commit, dando feedback rapido agli sviluppatori prima della produzione.",
+    "trap": "Spinnaker è uno strumento di deploy, non di build, e deployare in produzione non trova i bug prima. Le build su fork non sono il flusso principale."
+  },
+  "309": {
+    "keyword": "Credenziali GKE con rotazione automatica, setup una tantum → Workload Identity",
+    "why": "Con Workload Identity il Pod usa il service account senza chiavi esportate; i token sono a breve scadenza e ruotati automaticamente da Google.",
+    "trap": "Esportare la chiave (in Vault, nel codice o in un Secret) significa doverla ruotare e proteggere tu."
+  },
+  "310": {
+    "keyword": "Cloud Run + PostgreSQL managed e traffico privato → Cloud SQL IP privato + Serverless VPC connector",
+    "why": "Cloud SQL è PostgreSQL managed; l'IP privato con private services access e il connettore Serverless VPC Access tengono il traffico Cloud Run → DB su rete privata.",
+    "trap": "PostgreSQL su VM non è managed. Progetti diversi con VPN aggiungono complessità inutile."
+  },
+  "311": {
+    "keyword": "C++ containerizzato con librerie custom, niente infrastruttura → Cloud Build + Cloud Run",
+    "why": "Cloud Run esegue qualsiasi container (anche C++ con librerie custom) senza gestire server; Cloud Build crea l'immagine.",
+    "trap": "Cloud Functions non supporta C++. GKE Standard e VM Container-Optimized OS richiedono gestione dell'infrastruttura."
+  },
+  "312": {
+    "keyword": "Test e debug veloci e a basso costo → emulatori locali",
+    "why": "Gli emulatori (Bigtable, Pub/Sub) e l'esecuzione locale permettono iterazioni rapide e gratuite; deployi nel progetto solo quando funziona.",
+    "trap": "Testare tutto nel cloud o con stage di approvazione manuale è più lento e costoso."
+  },
+  "313": {
+    "keyword": "Stessa immagine, configurazione diversa per deployment → metadata nell'instance template",
+    "why": "I metadata personalizzati dell'instance template sono una funzione nativa di Compute Engine: ogni MIG ha i suoi valori, letti dal metadata server.",
+    "trap": "Bigtable non è una funzionalità out-of-the-box di Compute Engine per la configurazione. Lo startup script è codice, non configurazione. Il disco è legato all'immagine."
+  },
+  "314": {
+    "keyword": "99,999% + bassa latenza di lettura globale → Spanner multi-region (nam-asia-eur1) + almeno 3 nodi",
+    "why": "Le configurazioni multi-regionali di Spanner offrono SLA 99,999%; nam-asia-eur1 copre più continenti con repliche di lettura vicine agli utenti. Almeno 3 nodi sono raccomandati per la produzione.",
+    "trap": "nam3 resta in Nord America. Istanze separate o pipeline Dataflow non danno un unico database consistente."
+  },
+  "315": {
+    "keyword": "Download per un periodo limitato → signed URL",
+    "why": "Una signed URL concede accesso al file solo fino alla scadenza scelta, senza account per il client.",
+    "trap": "Bucket temporanei, cookie custom o email sono soluzioni artigianali e meno sicure."
+  },
+  "316": {
+    "keyword": "Report senza impattare il DB operativo, dati aggiornati → Datastream verso BigQuery",
+    "why": "Datastream replica in modo continuo (CDC) le tabelle Cloud SQL in BigQuery: i data scientist interrogano BigQuery senza caricare il database del sito.",
+    "trap": "La dual write nell'app è fragile. Cloni ogni 15 minuti o export CSV orari non sono aggiornati e costano."
+  },
+  "317": {
+    "keyword": "Unire due tabelle eliminando i duplicati → UNION (distinct)",
+    "why": "UNION (ovvero UNION DISTINCT) combina i risultati delle due tabelle e rimuove le righe duplicate.",
+    "trap": "UNION ALL mantiene i duplicati. JOIN combina colonne, non righe. WITH serve a definire sottoquery."
+  },
+  "318": {
+    "keyword": "Numero illimitato di commenti → subcollection dell'articolo",
+    "why": "Una subcollection di commenti sotto l'articolo può crescere senza limiti e si interroga in modo efficiente.",
+    "trap": "Array nel documento (di commenti o di riferimenti) raggiungono il limite di 1 MiB per documento."
+  },
+  "319": {
+    "keyword": "Ridurre la latenza globale anche per le scritture → Cloud Spanner multi-region",
+    "why": "Le repliche di lettura aiutano solo le letture. Spanner multi-regione serve letture e scritture su scala globale con consistenza forte.",
+    "trap": "GKE non riduce la latenza del database. Firestore Datastore mode o Bigtable non sono un rimpiazzo relazionale semplice per questa applicazione."
+  },
+  "320": {
+    "keyword": "Log consultati 2 settimane poi una volta l'anno, 7 anni → Bucket Lock + lifecycle verso Coldline",
+    "why": "Bucket Lock blocca la retention policy di 7 anni; la regola di lifecycle sposta in Coldline dopo 14 giorni (accesso annuale, costo più basso tra le opzioni).",
+    "trap": "Nearline è per accessi mensili (più costoso). Un job schedulato reinventa il lifecycle. I JWT non c'entrano con lo storage."
+  },
+  "321": {
+    "keyword": "Aggiornare subito il MIG senza impatto → minimum wait time a 0",
+    "why": "Il minimum wait time è l'attesa dopo che un'istanza aggiornata è pronta prima di passare alla successiva: a 0 l'aggiornamento prosegue il più rapidamente possibile, sempre rispettando la disponibilità.",
+    "trap": "Opportunistic non applica l'aggiornamento subito. Max unavailable 100% abbatte tutte le istanze insieme. Max surge 100% raddoppia le istanze (costoso) senza garantire velocità."
+  },
+  "322": {
+    "keyword": "Hadoop in cloud con meno costi di storage e minime modifiche → Dataproc + dati su Cloud Storage",
+    "why": "Dataproc esegue gli stessi job Hadoop/Spark; spostando i dati da HDFS a Cloud Storage (connector gs://) separi storage e compute, riducendo costi e manutenzione.",
+    "trap": "HDFS su dischi più grandi o VM fai-da-te mantengono i costi di storage e gestione. Passare a BigQuery richiede di riscrivere i job."
+  },
+  "323": {
+    "keyword": "503 da Cloud Storage → retry a intervalli crescenti (exponential backoff) con limite",
+    "why": "Gli errori 5xx sono transitori: Google raccomanda di ritentare con intervalli che crescono esponenzialmente fino a un numero massimo di tentativi.",
+    "trap": "Intervalli fissi o decrescenti aumentano il carico nei momenti critici. Ritentare in batch dopo N errori ritarda inutilmente."
+  },
+  "324": {
+    "keyword": "429 Too Many Requests → truncated exponential backoff",
+    "why": "Il 429 indica che stai superando il rate: ritentare con backoff esponenziale troncato (con un tetto massimo) riduce la pressione e fa passare le richieste.",
+    "trap": "Cambiare storage class non cambia i limiti di richiesta. La quota non è il problema. Cache-control riguarda la cache dei client."
+  },
+  "325": {
+    "keyword": "Cloud Run → Cloud SQL in un altro progetto → abilita Cloud SQL Admin API in entrambi i progetti",
+    "why": "Il connector/Auth Proxy usa la Cloud SQL Admin API: deve essere abilitata sia nel progetto del chiamante sia in quello dell'istanza. Il ruolo Cloud SQL Client è già presente.",
+    "trap": "Il ruolo Client include già cloudsql.instances.connect. Spostare l'istanza è sproporzionato. Non esiste una quota dell'Auth Proxy."
+  },
+  "326": {
+    "keyword": "Golden image + configurazione per ambiente → metadata letto dal metadata server",
+    "why": "Un metadata DATABASE impostato alla creazione dell'istanza viene letto dall'app interrogando il metadata server: stessa immagine, configurazione diversa.",
+    "trap": "I metadata non diventano variabili d'ambiente automaticamente. Un'immagine per ambiente non è 'golden'. I tag di rete non servono a passare configurazione."
+  },
+  "327": {
+    "keyword": "Orchestrare step di elaborazione e monitorarli con poco sforzo → Workflows + Cloud Logging",
+    "why": "Workflows orchestra i passi (resize, crop, watermark) in modo serverless e scalabile, e la sua esecuzione è osservabile in Cloud Logging.",
+    "trap": "Composer + Dataproc sono pesanti per questo caso. Cloud Build non è un orchestratore applicativo. Apigee serve a esporre API, non a orchestrare."
+  },
+  "328": {
+    "keyword": "Load test autoscalabile + trovare bottleneck → Locust/JMeter su GKE + Cloud Trace",
+    "why": "Un framework di load testing distribuito su GKE scala aggiungendo worker; Cloud Trace mostra dove si accumula la latenza (servizio di auth, Spanner).",
+    "trap": "Cloud Tasks e Scheduler non sono strumenti di load test. Una singola VM con Apache Bench non scala. I VPC Flow Logs non mostrano i bottleneck applicativi."
+  },
+  "329": {
+    "keyword": "Row key Bigtable → identificatore + timestamp (mai timestamp all'inizio)",
+    "why": "Account_id_Event_timestamp distribuisce le scritture tra account (niente hotspot) e consente scansioni efficienti degli eventi di un account in ordine temporale.",
+    "trap": "Un timestamp all'inizio crea hotspot sulle scritture. Solo Account_id non rende la chiave unica per evento."
+  },
+  "330": {
+    "keyword": "Build Cloud Build lente → macchina più potente + --cache-from",
+    "why": "Scegliere un machine type con più CPU accelera la build e --cache-from riusa i layer Docker già costruiti (es. pip install).",
+    "trap": "Scaricare il codice da Cloud Storage o un registry su VM non velocizza. Cambiare la base in ubuntu rende l'immagine più grande e la build più lenta."
+  },
+  "331": {
+    "keyword": "Disco espanso ma non visibile nel Pod → aggiorna spec.resources.requests.storage della PVC",
+    "why": "Con una StorageClass che consente l'espansione, aumentando la richiesta della PVC Kubernetes ridimensiona volume e file system per il Pod.",
+    "trap": "fdisk/parted dentro il Pod non sono permessi e non è il metodo supportato. Ricreare i Pod non cambia la dimensione. Modificare la capacità del PV a mano non aggiorna la PVC."
+  },
+  "332": {
+    "keyword": "Graceful shutdown in Kubernetes → gestire SIGTERM nel codice",
+    "why": "Kubernetes invia SIGTERM al container prima di terminarlo: gestendolo nel codice l'app chiude ordinatamente la connessione al DB.",
+    "trap": "Il preStop hook da solo non chiude le connessioni interne dell'app. Il PDB riguarda le eviction volontarie, non gli aggiornamenti. Più grace period serve solo se l'app reagisce al segnale."
+  },
+  "333": {
+    "keyword": "Alert se il processo non gira da 5 minuti → metric absence",
+    "why": "L'agente di Monitoring raccoglie metriche per processo: se il processo smette di esistere, la metrica manca. Una condizione di 'metric absence' per 5 minuti genera l'alert.",
+    "trap": "Threshold richiede che la metrica esista. Uptime check verifica endpoint di rete, non processi. 'Process health' non è un tipo di condizione."
+  },
+  "334": {
+    "keyword": "Passare file tra step di Cloud Build → /workspace",
+    "why": "La directory /workspace è condivisa e persistente tra tutti gli step della stessa build: scrivi il file in uno step e lo leggi nel successivo.",
+    "trap": "Cloud Storage funziona ma è un passaggio esterno inutile. Metadata di VM o un web server esterno sono soluzioni improprie."
+  },
+  "335": {
+    "keyword": "Quali funzioni Go consumano CPU → Cloud Profiler (flame graph)",
+    "why": "Strumentando l'app con il Profiler vedi in un flame graph quali funzioni consumano più CPU.",
+    "trap": "top sui nodi mostra il consumo per processo, non per funzione. Log o dashboard non arrivano al livello di funzione."
+  },
+  "336": {
+    "keyword": "Ridurre costi Spanner mantenendo affidabilità → monitora la CPU e riduci le processing units gradualmente",
+    "why": "Le processing units vanno dimensionate sull'utilizzo CPU (Google raccomanda soglie massime, es. 65% per istanze regionali): riduci gradualmente osservando la CPU in Cloud Monitoring.",
+    "trap": "Log di errore, Snapshot Debugger o Trace non indicano l'utilizzo di capacità dell'istanza."
+  },
+  "337": {
+    "keyword": "Da monolite a microservizi con impatto minimo → sostituzione graduale per fasi (strangler)",
+    "why": "Sostituire le funzionalità un po' alla volta (strangler fig pattern) riduce il rischio: ogni fase è piccola e reversibile.",
+    "trap": "Riscrivere tutto in parallelo o in un unico sforzo è rischioso e lento. Autoscaling su Compute Engine non è un'architettura a microservizi."
+  },
+  "338": {
+    "keyword": "Cifrare il traffico interno al cluster senza toccare le app → service mesh con mTLS",
+    "why": "Istio (in versione supportata da Google, es. Anthos Service Mesh) inietta sidecar che cifrano automaticamente il traffico tra servizi con mTLS, senza modifiche al codice.",
+    "trap": "Reti fidate e Network Policy non cifrano il traffico. Certificati Let's Encrypt per ogni app richiedono di modificare le applicazioni."
+  },
+  "339": {
+    "keyword": "Condividere documenti con esterni e revocare dopo un tempo → signed URL",
+    "why": "Una signed URL concede accesso al singolo documento anche a chi non ha account Google, e scade automaticamente dopo il periodo configurato.",
+    "trap": "Ruoli a tutti gli utenti autenticati o ACL di bucket sono troppo ampi e non scadono. Le signed policy document servono a controllare upload via form HTML."
+  },
+  "340": {
+    "keyword": "SQL che scala globalmente + chiavi uniche → Spanner con UUID",
+    "why": "Spanner scala globalmente; usare UUID casuali come TransactionId evita hotspot dovuti a chiavi crescenti.",
+    "trap": "Chiavi incrementali in Spanner creano hotspot. Cloud SQL non scala orizzontalmente a livello globale."
+  },
+  "341": {
+    "keyword": "Fix urgente con Binary Authorization attiva → breakglass",
+    "why": "Il breakglass permette di deployare un'immagine in emergenza aggirando la policy, lasciando una traccia nei log di audit per la revisione successiva.",
+    "trap": "Cambiare la policy, le esenzioni o le chiavi dell'attestor indebolisce il controllo per tutti e non è tracciato come eccezione."
+  },
+  "342": {
+    "keyword": "Velocizzare la pipeline Docker → --cache-from",
+    "why": "Con --cache-from la build riusa i layer dell'immagine precedente invece di ricostruirli tutti, riducendo i tempi.",
+    "trap": "Senza push Cloud Run non trova l'immagine. Un registry in VPC o artefatti su Cloud Storage non velocizzano la build."
+  },
+  "343": {
+    "keyword": "Deploy automatico a ogni push → build trigger sul branch",
+    "why": "Un trigger Cloud Build sul push al branch esegue il file di build (build + gcloud run deploy) a ogni modifica: il modo più efficiente.",
+    "trap": "Pub/Sub o webhook sono indiretti per un repository già integrato. Un cron giornaliero non deploya ogni modifica."
+  },
+  "344": {
+    "keyword": "Agente su ogni nodo → DaemonSet",
+    "why": "Un DaemonSet esegue una copia del Pod su ogni nodo (anche su quelli nuovi): è il modo standard per gli agenti di logging/monitoraggio.",
+    "trap": "Un Deployment non garantisce un Pod per nodo. Installare via SSH non è persistente sui nodi GKE. Includerlo nell'immagine dell'app mescola responsabilità."
+  },
+  "345": {
+    "keyword": "Tool mancante in Cloud Build → custom builder image",
+    "why": "Crei un'immagine container con il tool (custom builder) e la usi come 'name' negli step: riusabile e versionata.",
+    "trap": "Binari nel repository o scaricati a ogni build sono fragili e insicuri. Una feature request non risolve il problema nei tempi utili."
+  },
+  "346": {
+    "keyword": "CrashLoopBackOff → kubectl logs (anche --previous)",
+    "why": "Il container si avvia e va in crash: i log delle esecuzioni precedenti (kubectl logs, --previous) mostrano l'errore che causa il crash.",
+    "trap": "Problemi di permessi sul registry darebbero ImagePullBackOff, non CrashLoopBackOff. Non puoi fare exec in un container che continua a crashare."
+  },
+  "347": {
+    "keyword": "Ingestione da migliaia di dispositivi → Pub/Sub → Dataflow → storage → BigQuery per SQL",
+    "why": "Pub/Sub riceve gli eventi, Dataflow li elabora in streaming, Firestore li memorizza per l'accesso applicativo e BigQuery li analizza con SQL.",
+    "trap": "Dataflow prima di Pub/Sub inverte il flusso. Mettere Firestore come ultimo passo non permette l'analisi SQL."
+  },
+  "348": {
+    "keyword": "Bucket inattivo con picco improvviso → aumentare il rate gradualmente (ramp-up)",
+    "why": "Cloud Storage scala automaticamente ma un bucket 'freddo' supporta inizialmente circa 1000 write/s e 5000 read/s: va raddoppiato il rate gradualmente (circa ogni 20 minuti).",
+    "trap": "XML API ha gli stessi limiti. Molti bucket complicano senza necessità. Passare gli errori ai client non li riduce."
+  },
+  "349": {
+    "keyword": "GKE → BigQuery con best practice → Workload Identity",
+    "why": "Un Google service account con accesso a BigQuery legato via Workload Identity al KSA usato dal Deployment: nessuna chiave da gestire.",
+    "trap": "Tutte le altre opzioni usano chiavi JSON di service account, che vanno evitate."
+  },
+  "350": {
+    "keyword": "Alto volume, un singolo DB in memoria → pull + exactly-once",
+    "why": "Con un solo database e grandi volumi, la pull subscription con exactly-once evita aggiornamenti duplicati senza il collo di bottiglia dell'ordering.",
+    "trap": "Senza exactly-once si possono applicare messaggi duplicati. Push è meno adatto ad alti volumi verso un singolo consumer.",
+    "disputed": "È quasi identica alla #297, dove la risposta era 'ordering per simbolo'. Distinguile così: #297 enfatizza l'ordine degli aggiornamenti per simbolo, #350 l'alto volume verso un singolo DB."
+  },
+  "351": {
+    "keyword": "Control plane GKE resiliente a un guasto di zona → cluster regionale",
+    "why": "Un cluster regionale replica il control plane e i nodi su più zone: se cade una zona API e workload restano disponibili.",
+    "trap": "Zonal e multi-zone hanno un solo control plane in una zona (la trappola: multi-zone replica solo i nodi). On-prem non c'entra."
+  },
+  "352": {
+    "keyword": "Copia dei log in un altro progetto → sink verso log bucket del progetto di sicurezza",
+    "why": "Un sink con filtro sui log dell'app li instrada (in copia) verso un log bucket nel progetto del security team.",
+    "trap": "Il bucket _Required non è modificabile né contiene i log applicativi. Modificare il sink _Default sposta i log invece di duplicarli. Job di copia sono lavoro inutile."
+  },
+  "353": {
+    "keyword": "Più team su un cluster grande → namespace per team + resource quota",
+    "why": "Un namespace per team isola risorse e permessi; le ResourceQuota impediscono a un team di consumare le risorse degli altri, senza costi di nuovi cluster.",
+    "trap": "RBAC senza namespace non isola le risorse. Un cluster per team costa di più. Un namespace per ambiente non separa i team."
+  },
+  "354": {
+    "keyword": "Bigtable HA senza failover manuale → app profile con multi-cluster routing",
+    "why": "Il multi-cluster routing instrada automaticamente le richieste al cluster disponibile più vicino e fa failover automatico.",
+    "trap": "Pool di connessioni, cache o Dataflow non danno failover automatico tra cluster."
+  },
+  "355": {
+    "keyword": "Containerizzare un'app Java dal sorgente → Jib",
+    "why": "Jib costruisce immagini ottimizzate per applicazioni Java direttamente dal build (Maven/Gradle), senza Dockerfile: una vera modernizzazione verso il container.",
+    "trap": "Migrate for Anthos/Compute Engine o import del disco sono approcci lift-and-shift, esclusi dalla domanda."
+  },
+  "356": {
+    "keyword": "Log più indicizzabili e ricercabili con poco sforzo → JSON strutturato",
+    "why": "Su GKE i log in JSON su stdout vengono interpretati come log strutturati (jsonPayload): i campi diventano indicizzati e filtrabili.",
+    "trap": "OpenTelemetry è per tracce/metriche. Sidecar con emptyDir è lavoro inutile. Prometheus riguarda le metriche."
+  },
+  "357": {
+    "keyword": "Apigee: URL dedicato per ambiente → un environment group per ambiente con il suo hostname",
+    "why": "Gli hostname si associano agli environment group, non agli environment: attaccando orders-test e orders-prod a gruppi diversi con il loro hostname, ogni ambiente risponde solo al suo URL.",
+    "trap": "Mettere entrambi gli ambienti nello stesso gruppo li espone su tutti gli hostname del gruppo. Gli hostname non si aggiungono ai singoli environment."
+  },
+  "358": {
+    "keyword": "Upload fino a 500MB con App Engine → signed URL verso Cloud Storage",
+    "why": "App Engine limita la dimensione delle richieste (32MB): il client carica direttamente su Cloud Storage tramite signed URL.",
+    "trap": "Multipart non supera il limite di App Engine. FTP e cPanel non sono supportati."
+  },
+  "359": {
+    "keyword": "Utenti anonimi + logica di accesso applicativa → signed URL dopo l'autenticazione nell'app",
+    "why": "L'app decide chi può vedere cosa e genera signed URL a tempo per i file: gli utenti non hanno bisogno di account Google.",
+    "trap": "IAP richiede identità Google. allUsers rende tutto pubblico. Cloud Armor filtra per IP, non per utente."
+  }
+}

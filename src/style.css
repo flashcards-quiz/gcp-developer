@@ -10,8 +10,35 @@
   --color-text: #202124;
   --color-text-secondary: #5f6368;
   --color-border: #dadce0;
+  --color-explanation-bg: #f1f5fe;
+  --color-warning-bg: #fef7e0;
+  --color-hover-bg: #e8f0fe;
+  --color-context-bg: #f1f3f4;
+  --color-on-primary: #ffffff;
   --radius: 12px;
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #8ab4f8;
+    --color-primary-hover: #aecbfa;
+    --color-correct: #81c995;
+    --color-correct-bg: #1e3a2a;
+    --color-incorrect: #f28b82;
+    --color-incorrect-bg: #3c2120;
+    --color-bg: #17181a;
+    --color-card: #202124;
+    --color-text: #e8eaed;
+    --color-text-secondary: #9aa0a6;
+    --color-border: #3c4043;
+    --color-explanation-bg: #1f2a3d;
+    --color-warning-bg: #3a3221;
+    --color-hover-bg: #26324a;
+    --color-context-bg: #2a2b2e;
+    --color-on-primary: #202124;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
 }
 
 *,
@@ -52,9 +79,14 @@ body {
 
 .btn--primary {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .btn--primary:hover {
   background: var(--color-primary-hover);
+}
+
+.btn--primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

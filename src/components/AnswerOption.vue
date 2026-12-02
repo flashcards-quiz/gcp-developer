@@ -3,26 +3,26 @@ import { computed } from 'vue';
 
 const props = defineProps({
   text: String,
-  correctAnswer: String,
-  selectedAnswer: String,
+  isCorrect: Boolean,
+  isSelected: Boolean,
+  isMultiSelect: Boolean,
   answered: Boolean,
 });
 
 const emit = defineEmits(['select']);
 
-const isCorrect = computed(() => props.text === props.correctAnswer);
-const isSelected = computed(() => props.text === props.selectedAnswer);
-const isWrongSelection = computed(() => isSelected.value && !isCorrect.value);
+const isWrongSelection = computed(() => props.isSelected && !props.isCorrect);
 
 const classes = computed(() => ({
   answer: true,
   'answer--disabled': props.answered,
-  'answer--correct': props.answered && isCorrect.value,
+  'answer--correct': props.answered && props.isCorrect,
   'answer--incorrect': props.answered && isWrongSelection.value,
-  'answer--selected': isSelected.value,
+  'answer--selected': props.isSelected,
+  'answer--multi': props.isMultiSelect,
 }));
 
-const showCheck = computed(() => props.answered && isCorrect.value);
+const showCheck = computed(() => props.answered && props.isCorrect);
 const showCross = computed(() => props.answered && isWrongSelection.value);
 
 function handleClick() {
@@ -55,7 +55,7 @@ function handleClick() {
 @media (hover: hover) {
   .answer:hover {
     border-color: var(--color-primary);
-    background: #e8f0fe;
+    background: var(--color-hover-bg);
   }
 }
 
@@ -87,6 +87,14 @@ function handleClick() {
   height: 10px;
   background: var(--color-primary);
   border-radius: 50%;
+}
+
+.answer--multi .answer__radio {
+  border-radius: 4px;
+}
+
+.answer--multi.answer--selected .answer__radio::after {
+  border-radius: 2px;
 }
 
 .answer--correct {

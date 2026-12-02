@@ -1,12 +1,19 @@
 <script setup>
 import { ref } from 'vue';
+import ExplanationPanel from './ExplanationPanel.vue';
 
 defineProps({
   answer: Object,
   index: Number,
 });
 
+const QUESTION_PREVIEW_LENGTH = 80;
+
 const isOpen = ref(false);
+
+function preview(text) {
+  return text.length > QUESTION_PREVIEW_LENGTH ? text.slice(0, QUESTION_PREVIEW_LENGTH) + '...' : text;
+}
 </script>
 
 <template>
@@ -16,18 +23,19 @@ const isOpen = ref(false);
         {{ answer.isCorrect ? '\u2713' : '\u2717' }}
       </span>
       <span class="result-item__question">
-        {{ index + 1 }}. {{ answer.questionText.length > 80 ? answer.questionText.slice(0, 80) + '...' : answer.questionText }}
+        {{ index + 1 }}. {{ preview(answer.questionText) }}
       </span>
     </div>
     <div class="result-item__detail">
       <p>
         <span class="label">La tua risposta: </span>
-        <span :class="answer.isCorrect ? 'correct-text' : 'incorrect-text'">{{ answer.selectedAnswer }}</span>
+        <span :class="answer.isCorrect ? 'correct-text' : 'incorrect-text'">{{ answer.selectedAnswers.join(' + ') }}</span>
       </p>
       <p v-if="!answer.isCorrect">
         <span class="label">Risposta corretta: </span>
-        <span class="correct-text">{{ answer.correctAnswer }}</span>
+        <span class="correct-text">{{ answer.correctAnswers.join(' + ') }}</span>
       </p>
+      <ExplanationPanel :explanation="answer.explanation" />
     </div>
   </div>
 </template>

@@ -1,0 +1,82 @@
+{
+  "28": [
+    "Use gcloud to bind the Kubernetes service account and the Google service account using roles/iam.workloadIdentity.",
+    "Enable Workload Identity in the cluster via the gcloud command-line tool."
+  ],
+  "36": [
+    "Create aggregated exports on application logs to BigQuery to facilitate log analytics.",
+    "Write log output to standard output (stdout) as single-line JSON to be ingested into Cloud Logging as structured logs."
+  ],
+  "48": [
+    "Create an object lifecycle policy on the bucket that moves objects from Standard Storage to Archive Storage after 3 years.",
+    "Set a retention policy on the bucket with a period of 7 years."
+  ],
+  "56": [
+    "Use serverless Google Cloud Functions.",
+    "Use Google App Engine services."
+  ],
+  "86": [
+    "Distribute your workload evenly using a multi-zonal node pool.",
+    "Use cluster autoscaler to resize the number of nodes in the node pool, and use a Horizontal Pod Autoscaler to scale the workload."
+  ],
+  "110": [
+    "Use Cloud Service Mesh with sidecar proxies to connect the application to the REST service.",
+    "Configure the REST service's firewall to allow health checks originating from the GKE check probe’s IP ranges."
+  ],
+  "117": [
+    "Create a LimitRange to specify the default compute resource requirements for each namespace.",
+    "Create a namespace for each team, and attach resource quotas to each namespace."
+  ],
+  "145": [
+    "Determine whether your file system is corrupted.",
+    "Check whether your instance boot disk is completely full."
+  ],
+  "230": [
+    "Create an API contract agreement between the microservice implementation and microservice caller.",
+    "Implement a versioning scheme to permit future changes that could be incompatible with the current interface."
+  ],
+  "231": [
+    "Decrease the target CPU usage for the instance group autoscaler.",
+    "Decrease the cool-down period for instances added to the group."
+  ],
+  "232": [
+    "Use DML statements in BigQuery to update/delete user records based on their requests.",
+    "Create a dataset in the EU region that will keep information about EU users only."
+  ],
+  "249": [
+    "Provision Cloud KMS in its own project.",
+    "Do not assign an owner to the Cloud KMS project."
+  ],
+  "263": [
+    "Use Traffic Director with a sidecar proxy to connect the application to the service.",
+    "Configure the legacy service's firewall to allow health checks originating from the Traffic Director control plane."
+  ],
+  "267": [
+    "Include the --source flag with the gcloud run deploy CLI command.",
+    "Submit a Cloud Build job to push the image."
+  ],
+  "281": [
+    "Configure Identity Aware Proxy, and grant the roles/iap.httpsResourceAccessor IAM role to the users that need to access the application.",
+    "Containerize the application, and deploy it as a Cloud Run service."
+  ],
+  "296": [
+    "Use Traffic Director with a sidecar proxy to connect the application to the service.",
+    "Configure the legacy service's firewall to allow health checks originating from the Traffic Director control plane."
+  ],
+  "299": [
+    "Use Zipkin collector to gather data.",
+    "Use Stackdriver Trace to generate reports."
+  ],
+  "314": [
+    "Create a cluster with at least 3 Spanner nodes.",
+    "Create a multi-regional Cloud Spanner instance with \"nam-asia-eur1\" configuration."
+  ],
+  "320": [
+    "Use the Bucket Lock feature to set the retention policy on the data.",
+    "Create a lifecycle management policy to set the storage class to Coldline for objects older than 14 days."
+  ],
+  "330": [
+    "Select a virtual machine (VM) size with higher CPU for Cloud Build runs.",
+    "Cache the Docker image for subsequent builds using the -- cache-from argument in your build config file."
+  ]
+}
