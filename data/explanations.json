@@ -295,6 +295,12 @@
     "why": "L'emulatore Pub/Sub (gcloud beta emulators pubsub start) gira in locale; le client library lo usano automaticamente se è impostata PUBSUB_EMULATOR_HOST.",
     "trap": "Chiamare pubsub.googleapis.com usa il servizio reale, non è test locale. L'endpoint 'pubsubemulator.googleapis.com' non esiste."
   },
+  "60": {
+    "keyword": "Build + push con Cloud Build → cloudbuild.yaml con docker build e 'images' + gcloud builds submit",
+    "why": "Il cloudbuild.yaml con lo step docker build e la sezione images fa costruire l'immagine e la pubblica automaticamente nel registry; gcloud builds submit nella cartella del sorgente avvia la build.",
+    "trap": "Lo step 'gcloud app deploy' deploya su App Engine invece di costruire l'immagine. gcloud run deploy deploya su Cloud Run (e serve un'immagine già pubblicata). add-tag aggiunge solo un tag a un'immagine esistente.",
+    "note": "Le opzioni di questa domanda nel file originale erano immagini: il testo delle risposte è ricostruito e può differire da quello dell'esame. Il concetto chiave resta lo stesso."
+  },
   "61": {
     "keyword": "Bottleneck tra microservizi sotto carico → Cloud Trace",
     "why": "Cloud Trace segue la richiesta attraverso tutti i microservizi (distributed tracing) mostrando dove si spende il tempo, incluse le chiamate ai DB.",
@@ -304,6 +310,12 @@
     "keyword": "API gRPC + messaggi asincroni + poco management → Cloud Run + Pub/Sub",
     "why": "Cloud Run supporta gRPC (HTTP/2) ed è serverless; Pub/Sub è il servizio di messaggistica asincrona managed, con più consumer.",
     "trap": "App Engine standard non supporta gRPC in ingresso. Kafka su Compute Engine/GKE richiede di gestire l'infrastruttura."
+  },
+  "63": {
+    "keyword": "Decidere se mandare traffico al Pod → readinessProbe (httpGet /healthz)",
+    "why": "La readinessProbe decide se il Pod è pronto a ricevere traffico: se fallisce, il Pod viene tolto dagli endpoint del Service e del load balancer. Con httpGet usa proprio l'endpoint /healthz.",
+    "trap": "La livenessProbe riavvia il container ma non decide il routing. La startupProbe serve solo durante l'avvio. tcpSocket controlla la porta, non l'endpoint HTTP /healthz.",
+    "note": "Le opzioni di questa domanda nel file originale erano immagini: il testo delle risposte è ricostruito e può differire da quello dell'esame. Il concetto chiave resta lo stesso."
   },
   "64": {
     "keyword": "GKE → Spanner senza chiavi → Workload Identity",
@@ -355,6 +367,12 @@
     "keyword": "Cloud Run con ingress Internal → Scheduler via Pub/Sub (fonte interna)",
     "why": "Cloud Scheduler HTTP diretto è traffico esterno, bloccato da ingress Internal (403). Pub/Sub push è considerato sorgente interna, quindi Scheduler → Pub/Sub → Cloud Run funziona.",
     "trap": "Il ruolo run.developer non serve: il problema è l'ingress, non IAM. Cambiare ingress a 'Internal and Cloud Load Balancing' non fa passare Scheduler. Un cron sulle VM è gestione extra."
+  },
+  "74": {
+    "keyword": "Asincrono, veloce e senza perdere ordini → Pub/Sub tra i microservizi",
+    "why": "Pub/Sub disaccoppia i servizi: l'Order Service risponde subito, i messaggi restano finché non vengono confermati (niente ordini persi) e la notifica parte da un secondo topic quando l'ordine è evaso.",
+    "trap": "Le chiamate REST sincrone accoppiano i servizi e perdono richieste se uno è giù. Redis non è una coda durevole. Un job orario su Cloud Storage non è 'veloce'.",
+    "note": "Le opzioni di questa domanda nel file originale erano immagini: il testo delle risposte è ricostruito e può differire da quello dell'esame. Il concetto chiave resta lo stesso."
   },
   "75": {
     "keyword": "Identità di rete stabile + disco persistente per istanza → StatefulSet",
@@ -1311,6 +1329,12 @@
     "keyword": "Schema che cambia spesso + ambienti di test locali → Firestore Native + emulatore",
     "why": "Firestore è schemaless (niente migrazioni per ogni nuovo paese), multi-regione e ha un emulatore locale per testare le modifiche.",
     "trap": "Restare su MySQL (anche su Compute Engine) non risolve i cambi di schema. Bigtable non è adatto a questo tipo di dati applicativi."
+  },
+  "265": {
+    "keyword": "Copiare file tra bucket nella promozione → step Cloud Build che copia staging → prod",
+    "why": "Uno step in cloudbuild.yaml prima della promozione copia ricorsivamente le foto da webphotos-staging a webphotos-prod: automatico e parte del processo di deploy.",
+    "trap": "Uno script di avvio nell'app lega la copia al runtime. Lo step con 'mv' va nella direzione sbagliata e svuota il bucket di partenza. La copia manuale non è automatizzata.",
+    "note": "Le opzioni di questa domanda nel file originale erano immagini: il testo delle risposte è ricostruito e può differire da quello dell'esame. Il concetto chiave resta lo stesso."
   },
   "266": {
     "keyword": "Log testuali da file su VM Linux → agente basato su fluentd (Logging agent)",

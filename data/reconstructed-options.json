@@ -1,0 +1,44 @@
+{
+  "60": {
+    "correctAnswers": [
+      "In the application source directory, create a file named cloudbuild.yaml that contains the following contents:\nsteps:\n- name: 'gcr.io/cloud-builders/docker'\n  args: ['build', '-t', 'us-docker.pkg.dev/$PROJECT_ID/repo/app-name', '.']\nimages:\n- 'us-docker.pkg.dev/$PROJECT_ID/repo/app-name'",
+      "Run gcloud builds submit in the directory that contains the application source code."
+    ],
+    "wrongAnswers": [
+      "In the application source directory, create a file named cloudbuild.yaml that contains the following contents:\nsteps:\n- name: 'gcr.io/cloud-builders/gcloud'\n  args: ['app', 'deploy']\ntimeout: '1600s'",
+      "Run gcloud run deploy app-name --image gcr.io/$PROJECT_ID/app-name in the directory that contains the application source code.",
+      "Run gcloud container images add-tag gcr.io/$PROJECT_ID/app-name gcr.io/$PROJECT_ID/app-name:latest in the directory that contains the application source code."
+    ]
+  },
+  "63": {
+    "text": "63. You are planning to deploy your application in a Google Kubernetes Engine (GKE) cluster. The application exposes an HTTP-based health check at /healthz. You want to use this health check endpoint to determine whether traffic should be routed to the pod by the load balancer.\nWhich code snippet should you include in your Pod configuration?",
+    "correctAnswers": [
+      "readinessProbe:\n  httpGet:\n    path: /healthz\n    port: 80"
+    ],
+    "wrongAnswers": [
+      "livenessProbe:\n  httpGet:\n    path: /healthz\n    port: 80",
+      "readinessProbe:\n  tcpSocket:\n    port: 80",
+      "startupProbe:\n  httpGet:\n    path: /healthz\n    port: 80"
+    ]
+  },
+  "74": {
+    "correctAnswers": [
+      "Order Service publishes each order to a Pub/Sub topic. Order Fulfillment Service consumes the orders through a subscription, stores the order information, and publishes a message to a second Pub/Sub topic when an order is filled. Notification Service subscribes to that second topic and notifies the customer."
+    ],
+    "wrongAnswers": [
+      "Order Service calls the Order Fulfillment Service synchronously by using a REST API. When fulfillment completes, Order Fulfillment Service calls the Notification Service REST API.",
+      "Order Service writes each order to a Memorystore for Redis list. Order Fulfillment Service polls the list, processes the orders, and calls the Notification Service directly.",
+      "Order Service writes each order as a file to a Cloud Storage bucket. A scheduled job runs every hour to trigger Order Fulfillment Service, which then emails the customer through the Notification Service."
+    ]
+  },
+  "265": {
+    "correctAnswers": [
+      "Add a build step in the cloudbuild.yaml file before the promotion step with the arguments:\n- name: 'gcr.io/cloud-builders/gsutil'\n  args: ['cp', '-r', 'gs://webphotos-staging/*', 'gs://webphotos-prod']"
+    ],
+    "wrongAnswers": [
+      "Add a startup script in the application's app.yaml file to move the photos from webphotos-staging to webphotos-prod.",
+      "Add a build step in the cloudbuild.yaml file before the promotion step with the arguments:\n- name: 'gcr.io/cloud-builders/gcloud'\n  args: ['storage', 'mv', 'gs://webphotos-prod/*', 'gs://webphotos-staging']",
+      "Manually copy the photos to webphotos-prod."
+    ]
+  }
+}

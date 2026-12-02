@@ -1,0 +1,155 @@
+[
+  {
+    "topic": "Compute",
+    "services": [
+      { "name": "Cloud Run", "summary": "Container serverless HTTP/gRPC, scala a zero, paghi per richiesta.", "keywords": ["container stateless", "scale to zero", "traffic splitting tra revisioni", "max/min instances", "timeout 60 min", "Knative"] },
+      { "name": "Cloud Run functions (Cloud Functions)", "summary": "Funzione event-driven: un pezzo di codice reagisce a un evento.", "keywords": ["trigger Pub/Sub / Storage / Firestore", "HTTP function", "Invoker role", "Functions Framework in locale"] },
+      { "name": "App Engine standard", "summary": "PaaS per web app in runtime supportati, scala a zero, deploy rapidi.", "keywords": ["traffic splitting (IP/cookie)", "versioni", "basic/manual/automatic scaling", "dispatch.yaml"] },
+      { "name": "App Engine flexible", "summary": "App Engine su container/VM: runtime custom, ma niente scale to zero.", "keywords": ["runtime custom", "min 1 istanza", "più lento a deployare"] },
+      { "name": "Google Kubernetes Engine (GKE)", "summary": "Kubernetes managed: massimo controllo su container e rete.", "keywords": ["Autopilot vs Standard", "cluster regionale = HA control plane", "Workload Identity", "node pool multi-zona"] },
+      { "name": "Compute Engine", "summary": "VM IaaS: pieno controllo su OS, dischi e rete.", "keywords": ["metadata server", "startup/shutdown script", "serial port per debug", "preemptible/Spot = 30s di preavviso"] },
+      { "name": "Managed Instance Group (MIG)", "summary": "Gruppo di VM identiche da template con autoscaling e autohealing.", "keywords": ["instance template", "rolling update maxSurge/maxUnavailable", "target CPU + cool-down"] }
+    ]
+  },
+  {
+    "topic": "Kubernetes (concetti GKE)",
+    "services": [
+      { "name": "Deployment", "summary": "Gestisce repliche di Pod stateless e i rolling update.", "keywords": ["RollingUpdate", "maxSurge 1 / maxUnavailable 0", "Recreate = downtime"] },
+      { "name": "StatefulSet", "summary": "Pod con identità di rete stabile e disco persistente dedicato.", "keywords": ["volumeClaimTemplates", "hostname stabile", "database in K8s"] },
+      { "name": "DaemonSet", "summary": "Un Pod su ogni nodo.", "keywords": ["agenti di logging/monitoring", "nuovi nodi inclusi"] },
+      { "name": "Service", "summary": "IP e nome DNS stabili davanti a un gruppo di Pod.", "keywords": ["ClusterIP = solo interno", "NodePort", "LoadBalancer = L4", "DNS service-name"] },
+      { "name": "Ingress", "summary": "Espone HTTP(S) e crea un Application Load Balancer.", "keywords": ["routing per host/path", "stesso IP, più domini", "versioni /v1 /v2"] },
+      { "name": "HPA / VPA / Cluster Autoscaler", "summary": "HPA aggiunge Pod, VPA ridimensiona i Pod, Cluster Autoscaler aggiunge nodi.", "keywords": ["HPA su metrica esterna (backlog Pub/Sub)", "VPA ≠ più repliche", "HPA + CA insieme"] },
+      { "name": "Probe (readiness / liveness / startup)", "summary": "Readiness = ricevere traffico, liveness = riavviare, startup = avvio lento.", "keywords": ["readiness → load balancer", "liveness → restart", "startup → boot lento"] },
+      { "name": "PodDisruptionBudget", "summary": "Numero minimo di Pod disponibili durante drain e upgrade.", "keywords": ["minAvailable", "eviction volontarie", "node drain"] },
+      { "name": "Namespace + ResourceQuota / LimitRange", "summary": "Isolamento per team o tenant con limiti di risorse.", "keywords": ["multi-tenant", "RBAC per namespace", "LimitRange = default requests"] },
+      { "name": "ConfigMap / Secret", "summary": "Configurazione e segreti iniettati nei Pod.", "keywords": ["ConfigMap read-only", "Secret + cifratura KMS", "meglio Secret Manager"] },
+      { "name": "Lifecycle hooks + SIGTERM", "summary": "Gestire SIGTERM nel codice per uno shutdown pulito; preStop prima dello stop.", "keywords": ["graceful shutdown", "terminationGracePeriodSeconds", "preStop"] }
+    ]
+  },
+  {
+    "topic": "Storage e database",
+    "services": [
+      { "name": "Cloud Storage", "summary": "Object storage per file e blob, con classi di costo diverse.", "keywords": ["Standard/Nearline/Coldline/Archive", "lifecycle rules", "signed URL", "retention + Bucket Lock", "Pub/Sub notifications", "exponential backoff su 429/5xx"] },
+      { "name": "Cloud SQL", "summary": "MySQL/PostgreSQL/SQL Server managed, regionale.", "keywords": ["HA va abilitata", "read replica", "Auth Proxy / Language Connectors", "IP privato", "ruolo Cloud SQL Client"] },
+      { "name": "Cloud Spanner", "summary": "Relazionale globale, scalabile orizzontalmente, fortemente consistente.", "keywords": ["multi-region 99,999%", "interleaved tables", "no chiavi monotone (UUID v4)", "stale reads = meno latenza"] },
+      { "name": "Firestore", "summary": "NoSQL a documenti serverless, con SDK mobile offline e real-time.", "keywords": ["schemaless", "subcollection", "limite 1 MiB/doc", "cursori per paginare", "Native vs Datastore mode"] },
+      { "name": "Bigtable", "summary": "NoSQL wide-column per grandi volumi a bassa latenza (time series, IoT).", "keywords": ["row key: id + timestamp", "no timestamp in testa (hotspot)", "garbage collection policy", "multi-cluster routing"] },
+      { "name": "Memorystore", "summary": "Redis/Memcached managed: cache in memoria.", "keywords": ["sessioni", "cache-aside", "read replica per HA", "solo IP privato"] },
+      { "name": "BigQuery", "summary": "Data warehouse serverless per analytics SQL.", "keywords": ["streaming insert / Storage Write API", "committed stream = exactly-once", "Data Viewer + Job User", "batch priority", "view per reparto"] },
+      { "name": "Filestore", "summary": "NFS managed condiviso.", "keywords": ["ReadWriteMany", "file condivisi tra Pod"] },
+      { "name": "Persistent Disk", "summary": "Disco a blocchi per VM e Pod.", "keywords": ["read-only multi-attach", "espandi la PVC"] },
+      { "name": "AlloyDB", "summary": "PostgreSQL ad alte prestazioni compatibile.", "keywords": ["AlloyDB Auth Proxy", "porta 5433"] }
+    ]
+  },
+  {
+    "topic": "Messaggistica, eventi e orchestrazione",
+    "services": [
+      { "name": "Pub/Sub", "summary": "Messaggistica asincrona: disaccoppia produttori e consumer.", "keywords": ["1 topic, N subscription = fan-out", "1 subscription condivisa = load balancing", "pull vs push", "ordering key", "exactly-once", "emulatore"] },
+      { "name": "Eventarc", "summary": "Instrada eventi di Google Cloud (anche audit log) verso Cloud Run, Workflows, ecc.", "keywords": ["filtri sugli eventi", "trigger da Cloud Audit Logs", "tanti tipi di sorgente"] },
+      { "name": "Workflows", "summary": "Orchestrazione serverless di step e API, a bassa latenza.", "keywords": ["switch/condizioni sull'output", "callbacks = attesa evento esterno", "step facili da aggiungere"] },
+      { "name": "Cloud Tasks", "summary": "Coda di task HTTP con rate limit e retry verso un singolo handler.", "keywords": ["controllo del ritmo", "esecuzione differita"] },
+      { "name": "Cloud Scheduler", "summary": "Cron managed che invoca HTTP, Pub/Sub o App Engine.", "keywords": ["job periodici", "via Pub/Sub se ingress Internal"] },
+      { "name": "Cloud Composer", "summary": "Apache Airflow managed per pipeline batch di dati.", "keywords": ["DAG", "pesante e lento: non per bassa latenza"] },
+      { "name": "Dataflow", "summary": "Pipeline batch/streaming Apache Beam serverless.", "keywords": ["PubSubIO exactly-once", "ETL streaming"] },
+      { "name": "Datastream", "summary": "Replica CDC da database operazionali verso BigQuery.", "keywords": ["report senza caricare Cloud SQL", "dati aggiornati"] },
+      { "name": "Dataproc", "summary": "Hadoop/Spark managed.", "keywords": ["migrare Hadoop", "dati su Cloud Storage invece di HDFS"] }
+    ]
+  },
+  {
+    "topic": "API management",
+    "services": [
+      { "name": "Apigee", "summary": "API management completo per API esterne.", "keywords": ["Quota policy = richieste al giorno", "SpikeArrest = picchi", "OAuth/API key", "environment group + hostname", "API Analytics"] },
+      { "name": "API Gateway", "summary": "Gateway leggero e serverless davanti a Cloud Run/Functions.", "keywords": ["service account dei chiamanti", "OpenAPI"] },
+      { "name": "Cloud Endpoints", "summary": "Gestione API con ESP: auth, quote, metriche.", "keywords": ["API pubblica con quote e metriche", "versioning /v1 /v2"] }
+    ]
+  },
+  {
+    "topic": "CI/CD e strumenti di sviluppo",
+    "services": [
+      { "name": "Cloud Build", "summary": "CI serverless: ogni step è un container.", "keywords": ["step separati = vedi dove fallisce", "/workspace condiviso tra step", "trigger su branch/tag", "private pool", "--cache-from", "custom builder"] },
+      { "name": "Artifact Registry", "summary": "Registry per immagini container e pacchetti.", "keywords": ["sostituisce Container Registry", "notifiche Pub/Sub al push", "usa il digest, non latest"] },
+      { "name": "Artifact Analysis (Container Scanning)", "summary": "Scansione automatica delle vulnerabilità delle immagini.", "keywords": ["CVE dell'OS", "dati aggiornati solo per 30 giorni"] },
+      { "name": "Binary Authorization", "summary": "Deploy consentito solo a immagini attestate/firmate.", "keywords": ["attestor + policy", "attestation dopo i test", "clusterAdmissionRules", "breakglass", "chiavi in KMS"] },
+      { "name": "Cloud Deploy", "summary": "Continuous delivery managed tra target (dev → test → prod).", "keywords": ["promozione", "topic clouddeploy-operations", "usa Skaffold"] },
+      { "name": "Cloud Source Repositories", "summary": "Repository Git privati con permessi IAM.", "keywords": ["integrazione IAM", "trunk-based", "non più disponibile per nuovi clienti"] },
+      { "name": "Cloud Code", "summary": "Plugin per VS Code e IntelliJ per Kubernetes e Cloud Run.", "keywords": ["IDE locale", "emulatori"] },
+      { "name": "Cloud Shell", "summary": "Terminale nel browser con gcloud, git ed editor.", "keywords": ["niente codice in locale", "emergenze da PC non aziendale"] },
+      { "name": "Cloud Workstations", "summary": "Ambienti di sviluppo managed dentro la tua VPC.", "keywords": ["immagini custom", "controlli di sicurezza uniformi"] },
+      { "name": "Skaffold + Minikube", "summary": "Ciclo build/deploy automatico su Kubernetes locale.", "keywords": ["test locale che emula prod", "risorse minime"] },
+      { "name": "Jib / Buildpacks", "summary": "Immagini container senza Dockerfile.", "keywords": ["Jib = Java", "gcloud run deploy --source = buildpacks"] },
+      { "name": "Emulatori locali", "summary": "Pub/Sub, Firestore, Bigtable, Spanner in locale per i test.", "keywords": ["PUBSUB_EMULATOR_HOST", "env-init", "test economici e ripetibili"] },
+      { "name": "Terraform", "summary": "Infrastruttura come codice, versionata e auditabile.", "keywords": ["IaC", "ambienti di test ricreabili"] }
+    ]
+  },
+  {
+    "topic": "Osservabilità",
+    "services": [
+      { "name": "Cloud Logging", "summary": "Raccolta, ricerca e instradamento dei log.", "keywords": ["JSON su stdout = log strutturati", "log-based metrics", "sink verso BigQuery/Pub/Sub/altro progetto", "retention custom"] },
+      { "name": "Cloud Monitoring", "summary": "Metriche, dashboard, alerting e SLO.", "keywords": ["alerting policy", "uptime check", "metric absence", "SLI/SLO"] },
+      { "name": "Cloud Trace", "summary": "Tracing distribuito: latenza lungo i microservizi.", "keywords": ["bottleneck tra servizi", "X-Cloud-Trace-Context o=1", "Zipkin"] },
+      { "name": "Cloud Profiler", "summary": "CPU e memoria per funzione, in produzione.", "keywords": ["flame graph", "quale funzione consuma"] },
+      { "name": "Error Reporting", "summary": "Raggruppa le eccezioni applicative.", "keywords": ["stack trace su stderr"] },
+      { "name": "Ops Agent (Logging/Monitoring agent)", "summary": "Agente sulle VM per log da file e metriche dell'OS.", "keywords": ["memoria della VM", "log da file", "fluentd/collectd storici"] },
+      { "name": "OpenTelemetry", "summary": "Strumentazione standard per trace e metriche.", "keywords": ["instrumentare l'app", "esporta verso Trace"] },
+      { "name": "Managed Service for Prometheus", "summary": "Prometheus managed integrato in Cloud Monitoring.", "keywords": ["metriche Prometheus", "correlare con i log"] },
+      { "name": "Cloud Debugger (deprecato)", "summary": "Logpoint e snapshot su codice in esecuzione, senza redeploy.", "keywords": ["logpoint = osservare nel tempo", "snapshot = stato in un istante"] }
+    ]
+  },
+  {
+    "topic": "Sicurezza e identità",
+    "services": [
+      { "name": "IAM e service account", "summary": "Chi può fare cosa: ruoli assegnati a gruppi e service account.", "keywords": ["least privilege = ruolo custom", "no Editor/Owner", "ruoli ai gruppi", "actAs = Service Account User"] },
+      { "name": "Application Default Credentials", "summary": "Le librerie prendono le credenziali dall'ambiente, senza chiavi.", "keywords": ["SA attaccato alla risorsa", "niente chiavi JSON"] },
+      { "name": "Workload Identity (GKE)", "summary": "Il KSA agisce come un Google SA: niente chiavi nei Pod.", "keywords": ["KSA annotato", "workloadIdentityUser"] },
+      { "name": "Workload Identity Federation", "summary": "Workload esterni (CI, altri cloud) ottengono token Google senza chiavi.", "keywords": ["Terraform Cloud", "GitHub Actions", "OIDC"] },
+      { "name": "Workforce Identity Federation", "summary": "Dipendenti di un IdP esterno accedono alla console.", "keywords": ["persone, non workload", "attribute mapping"] },
+      { "name": "Impersonation", "summary": "Agire come un SA con token di breve durata.", "keywords": ["Token Creator", "gcloud auth/impersonate_service_account"] },
+      { "name": "Secret Manager", "summary": "Segreti versionati con accesso IAM.", "keywords": ["secretAccessor", "versione latest + cache", "rotazione senza downtime"] },
+      { "name": "Cloud KMS", "summary": "Chiavi di cifratura gestite (CMEK).", "keywords": ["progetto dedicato senza owner", "separation of duties", "CSEK = chiave + hash SHA256 a ogni richiesta"] },
+      { "name": "Identity-Aware Proxy (IAP)", "summary": "Login Google davanti ad app interne, senza VPN.", "keywords": ["httpsResourceAccessor", "TCP forwarding per SSH", "verifica il JWT", "Google Group"] },
+      { "name": "Cloud Armor", "summary": "WAF e protezione DDoS sul load balancer.", "keywords": ["SQLi/XSS", "rate limiting", "non autentica"] },
+      { "name": "VPC Service Controls", "summary": "Perimetro anti-esfiltrazione attorno alle API Google.", "keywords": ["stesso perimetro per risorse che comunicano", "PII"] },
+      { "name": "Web Security Scanner", "summary": "Scansiona app web per XSS e librerie vulnerabili.", "keywords": ["trovare vulnerabilità ≠ bloccarle"] },
+      { "name": "Sensitive Data Protection (DLP)", "summary": "Individua e de-identifica dati sensibili.", "keywords": ["de-identification mantiene il valore", "redaction rimuove"] },
+      { "name": "OAuth 2.0", "summary": "L'app agisce per conto dell'utente dopo il suo consenso.", "keywords": ["OAuth Client ID", "authorization code flow", "scope minimo (drive.file)", "API key ≠ identità utente"] },
+      { "name": "Identity Platform / Firebase Auth", "summary": "Login per utenti finali dell'app (email, social).", "keywords": ["utenti senza account Google"] }
+    ]
+  },
+  {
+    "topic": "Networking",
+    "services": [
+      { "name": "VPC", "summary": "Rete privata globale con subnet regionali.", "keywords": ["custom mode con on-prem", "firewall con tag", "DNS interno [VM].[ZONE].c.[PROJECT].internal"] },
+      { "name": "Private Google Access", "summary": "VM senza IP pubblico raggiungono le API Google.", "keywords": ["abilitato sulla subnet"] },
+      { "name": "Serverless VPC Access / Direct VPC egress", "summary": "Cloud Run, Functions e App Engine raggiungono IP privati nella VPC.", "keywords": ["stessa regione del servizio", "Cloud SQL/Memorystore privati"] },
+      { "name": "Cloud Load Balancing", "summary": "Application LB (L7) o Network LB (L4), globale o regionale.", "keywords": ["URL map per path", "weighted split / mirroring", "health check da 130.211.0.0/22 e 35.191.0.0/16", "serverless NEG"] },
+      { "name": "Cloud CDN", "summary": "Cache edge davanti a load balancer o bucket.", "keywords": ["contenuti statici", "bucket multi-region come backend"] },
+      { "name": "Cloud DNS", "summary": "DNS managed.", "keywords": ["CNAME ghs.googlehosted.com per App Engine"] },
+      { "name": "Cloud VPN / Interconnect", "summary": "Collegamento privato con l'on-prem.", "keywords": ["più tunnel = più banda", "Dedicated Interconnect"] },
+      { "name": "Cloud Service Mesh / Traffic Director", "summary": "Service mesh managed: mTLS e routing L7 tra servizi.", "keywords": ["mTLS automatico", "routing su header", "sidecar per REST, proxyless per gRPC", "AuthorizationPolicy per path"] },
+      { "name": "Service Directory", "summary": "Registro managed per la service discovery.", "keywords": ["registra al deploy, cerca a runtime"] },
+      { "name": "Private Service Connect / Private services access", "summary": "Accesso privato a servizi managed (es. Cloud SQL con IP privato).", "keywords": ["peering verso servizi Google"] }
+    ]
+  },
+  {
+    "topic": "Strategie di deploy e test",
+    "services": [
+      { "name": "Blue/Green", "summary": "Due ambienti completi: switch del 100% del traffico.", "keywords": ["rollback istantaneo", "vecchia versione resta attiva"] },
+      { "name": "Canary", "summary": "Piccola percentuale di utenti reali sulla nuova versione.", "keywords": ["ridurre l'impatto", "ramp-up sulle metriche"] },
+      { "name": "Rolling update", "summary": "Sostituzione graduale delle istanze.", "keywords": ["nessun controllo sugli utenti", "rollback = nuovo rollout"] },
+      { "name": "A/B testing", "summary": "Split casuale con pesi per confrontare una metrica (es. vendite).", "keywords": ["pesi sul load balancer", "significatività statistica"] },
+      { "name": "Shadow / traffic mirroring", "summary": "Copia del traffico reale verso la nuova versione, senza risposta agli utenti.", "keywords": ["test con il carico reale", "zero impatto"] },
+      { "name": "Feature flag", "summary": "Funzionalità attivabile per utenti specifici senza redeploy.", "keywords": ["clienti selezionati", "dipendenza instabile", "spegni subito"] },
+      { "name": "Load testing", "summary": "Generare carico per trovare i colli di bottiglia.", "keywords": ["Locust/JMeter su GKE", "log sink BigQuery", "Cloud Trace per i bottleneck"] }
+    ]
+  },
+  {
+    "topic": "Altri servizi utili",
+    "services": [
+      { "name": "Vision API", "summary": "Analisi immagini: etichette, contenuti inappropriati (SafeSearch), OCR.", "keywords": ["moderazione immagini"] },
+      { "name": "Natural Language API", "summary": "Sentiment, entità e classificazione del testo.", "keywords": ["non de-identifica (quello è DLP)"] },
+      { "name": "Looker Studio", "summary": "Dashboard e report gratuiti sui dati (anche BigQuery).", "keywords": ["visualizzare risultati di load test"] },
+      { "name": "Error budget / SRE", "summary": "Margine di errore consentito dallo SLO.", "keywords": ["SLO in Cloud Monitoring"] }
+    ]
+  }
+]

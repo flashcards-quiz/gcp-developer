@@ -20,6 +20,9 @@ function handleSelect(answerText) {
 
     <div class="card" v-if="store.currentQuestion">
       <span class="card__badge">Q.{{ store.currentQuestion.id }}</span>
+      <span v-if="store.currentQuestion.reconstructed" class="card__badge card__badge--warning">
+        Opzioni ricostruite
+      </span>
 
       <details v-if="store.currentQuestion.context" class="card__context">
         <summary>Mostra contesto Case Study</summary>
@@ -95,6 +98,12 @@ function handleSelect(answerText) {
   padding: 4px 10px;
   border-radius: 6px;
   margin-bottom: 12px;
+}
+
+.card__badge--warning {
+  margin-left: 6px;
+  background: var(--color-warning-bg);
+  color: var(--color-text);
 }
 
 .card__context {

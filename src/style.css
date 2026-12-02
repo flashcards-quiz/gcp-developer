@@ -14,6 +14,7 @@
   --color-warning-bg: #fef7e0;
   --color-hover-bg: #e8f0fe;
   --color-context-bg: #f1f3f4;
+  --color-backdrop: rgba(32, 33, 36, 0.45);
   --color-on-primary: #ffffff;
   --radius: 12px;
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -36,6 +37,7 @@
     --color-warning-bg: #3a3221;
     --color-hover-bg: #26324a;
     --color-context-bg: #2a2b2e;
+    --color-backdrop: rgba(0, 0, 0, 0.6);
     --color-on-primary: #202124;
     --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   }
@@ -89,4 +91,8 @@ body {
 .btn--primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.container {
+  padding-bottom: 88px;
 }

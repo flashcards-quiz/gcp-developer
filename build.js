@@ -72,7 +72,26 @@ function applyAnswerOverride(id, correctAnswers, wrongAnswers, overrides) {
   };
 }
 
-function parseBlock(block, overrides) {
+function splitQuestion(rawQuestion) {
+  if (!rawQuestion.includes(CASE_STUDY_INDICATOR)) return { text: rawQuestion, context: null };
+  const parts = extractCaseStudyParts(rawQuestion);
+  return { text: parts.question, context: parts.context };
+}
+
+// Questions whose options were images in the source get hand-written options instead.
+function buildReconstructedQuestion(id, rawQuestion, reconstruction) {
+  return {
+    id,
+    text: reconstruction.text ?? rawQuestion,
+    context: null,
+    correctAnswers: reconstruction.correctAnswers,
+    wrongAnswers: reconstruction.wrongAnswers,
+    hasImage: false,
+    reconstructed: true,
+  };
+}
+
+function parseBlock(block, { overrides, reconstructions }) {
   const trimmed = block.trim();
   if (!trimmed) return null;
 
@@ -86,6 +105,10 @@ function parseBlock(block, overrides) {
 
   const idMatch = rawQuestion.match(/^(\d+)\.\s/);
   const id = idMatch ? parseInt(idMatch[1], 10) : null;
+
+  if (reconstructions[id]) {
+    return buildReconstructedQuestion(id, rawQuestion, reconstructions[id]);
+  }
 
   const parsedCorrect = parseAnswers(correctSection);
   const parsedWrong = parseAnswers(wrongSection);
@@ -106,15 +129,7 @@ function parseBlock(block, overrides) {
     return null;
   }
 
-  const isCaseStudy = rawQuestion.includes(CASE_STUDY_INDICATOR);
-  let text = rawQuestion;
-  let context = null;
-
-  if (isCaseStudy) {
-    const parts = extractCaseStudyParts(rawQuestion);
-    context = parts.context;
-    text = parts.question;
-  }
+  const { text, context } = splitQuestion(rawQuestion);
 
   return {
     id,
@@ -139,15 +154,19 @@ function build() {
   const inputPath = path.join(__dirname, 'domande.md');
   const explanationsPath = path.join(__dirname, 'data', 'explanations.json');
   const overridesPath = path.join(__dirname, 'data', 'answer-overrides.json');
+  const reconstructionsPath = path.join(__dirname, 'data', 'reconstructed-options.json');
   const outputDir = path.join(__dirname, 'public', 'data');
   const outputPath = path.join(outputDir, 'questions.json');
 
   const content = fs.readFileSync(inputPath, 'utf-8');
   const blocks = content.split(SEPARATOR);
 
-  const overrides = loadJsonIfExists(overridesPath);
+  const fixes = {
+    overrides: loadJsonIfExists(overridesPath),
+    reconstructions: loadJsonIfExists(reconstructionsPath),
+  };
   const parsedQuestions = blocks
-    .map(block => parseBlock(block, overrides))
+    .map(block => parseBlock(block, fixes))
     .filter(Boolean);
   const questions = attachExplanations(parsedQuestions, loadJsonIfExists(explanationsPath));
 
@@ -162,9 +181,11 @@ function build() {
   console.log(`  Case study: ${caseStudyQuestions}`);
   console.log(`  With images (skipped in quiz): ${imageQuestions}`);
   const explainedQuestions = questions.filter(q => q.explanation).length;
+  const reconstructedQuestions = questions.filter(q => q.reconstructed).length;
   const multiAnswerQuestions = questions.filter(q => q.correctAnswers.length > 1).length;
 
   console.log(`  Usable for quiz: ${usableQuestions}`);
+  console.log(`  Reconstructed options: ${reconstructedQuestions}`);
   console.log(`  Multiple correct answers: ${multiAnswerQuestions}`);
   console.log(`  With explanation: ${explainedQuestions}`);
   console.log(`Output: ${outputPath}`);

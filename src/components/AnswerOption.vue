@@ -59,6 +59,10 @@ function handleClick() {
   }
 }
 
+.answer__text {
+  white-space: pre-wrap;
+}
+
 .answer--disabled {
   pointer-events: none;
 }
